@@ -140,7 +140,7 @@ const Controls = {
     anim: { type: 'toggle', label: 'Animations', sub: 'Floating petals, page turns and sparkles. Also off automatically if your device asks for reduced motion.' },
     sound: { type: 'toggle', label: 'Sound effects' },
     rate: { type: 'range', label: 'Spanish audio speed', min: 0.4, max: 1.2, step: 0.05, unit: '×' },
-    level: { type: 'seg', label: 'My Spanish level', opts: [['all', 'All'], ...LEVELS.map(l => [l, l])], sub: 'Shown as a hint on the library. Only A1 and A2 stories exist so far.' }
+    level: { type: 'seg', label: 'My Spanish level', opts: [['all', 'All'], ...LEVELS.map(l => [l, l])], sub: 'Set automatically by the Level test in the Tutor. Only A1 and A2 stories exist so far.' }
   },
   html(keys) {
     return keys.map(k => {

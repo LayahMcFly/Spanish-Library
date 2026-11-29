@@ -80,8 +80,50 @@ const GRAMMAR = [
     long: 'Use el / un with masculine nouns (el rey, un barco) and la / una with feminine nouns (la reina, una casa). Plural: los / las, unos / unas. Many nouns ending in -o are masculine and many ending in -a are feminine, but learn each noun with its article.' }
 ];
 
+/* ── CEFR placement test: three sentences per band, easiest first ──
+   Each item has one correct English meaning and two plausible wrong ones. */
+const LT_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const LEVEL_TEST = [
+  { lvl: 'A1', es: 'Tengo dos hermanos y una hermana.', en: 'I have two brothers and one sister.', a: 0,
+    opts: ['I have two brothers and one sister.', 'I want two brothers and a sister.', 'My two brothers have a sister.'] },
+  { lvl: 'A1', es: 'La casa es pequeña pero muy bonita.', en: 'The house is small but very pretty.', a: 0,
+    opts: ['The house is small but very pretty.', 'The house is big but very old.', 'The small house is very clean.'] },
+  { lvl: 'A1', es: '¿Dónde está la estación de tren?', en: 'Where is the train station?', a: 0,
+    opts: ['Where is the train station?', 'When does the train leave?', 'How much is a train ticket?'] },
+  { lvl: 'A2', es: 'Ayer comí con mi abuela en su cocina.', en: 'Yesterday I ate with my grandmother in her kitchen.', a: 0,
+    opts: ['Yesterday I ate with my grandmother in her kitchen.', 'Yesterday my grandmother cooked for me.', 'Tomorrow I am eating at my grandmother\u2019s house.'] },
+  { lvl: 'A2', es: 'Cuando era niño, jugaba al fútbol todos los días.', en: 'When I was a child, I played football every day.', a: 0,
+    opts: ['When I was a child, I played football every day.', 'When I was a child, I played football for the first time.', 'As a child, I wanted to be a footballer.'] },
+  { lvl: 'A2', es: 'Voy a comprar el pan antes de volver a casa.', en: 'I am going to buy bread before going back home.', a: 0,
+    opts: ['I am going to buy bread before going back home.', 'I bought bread on my way home.', 'I need to buy bread when I get home.'] },
+  { lvl: 'B1', es: 'Aunque llueva, saldremos a caminar por el parque.', en: 'Even if it rains, we will go for a walk in the park.', a: 0,
+    opts: ['Even if it rains, we will go for a walk in the park.', 'Although it rained, we walked around the park.', 'We will walk in the park because it is not raining.'] },
+  { lvl: 'B1', es: 'He vivido en esta ciudad desde que terminé la universidad.', en: 'I have lived in this city since I finished university.', a: 0,
+    opts: ['I have lived in this city since I finished university.', 'I lived in this city while I was at university.', 'I want to live in this city after university.'] },
+  { lvl: 'B1', es: 'Me pidió que le enviara las fotos cuando llegara a casa.', en: 'He asked me to send him the photos when I got home.', a: 0,
+    opts: ['He asked me to send him the photos when I got home.', 'He sent me the photos when he got home.', 'I asked him to take photos on his way home.'] },
+  { lvl: 'B2', es: 'Si hubiera estudiado más, ahora tendría un trabajo mejor.', en: 'If I had studied more, I would have a better job now.', a: 0,
+    opts: ['If I had studied more, I would have a better job now.', 'If I study more, I will get a better job.', 'Although I studied a lot, I do not have a good job.'] },
+  { lvl: 'B2', es: 'Se dice que la empresa será vendida el próximo mes.', en: 'They say the company will be sold next month.', a: 0,
+    opts: ['They say the company will be sold next month.', 'The company said it would sell next month.', 'It is said that the company bought something last month.'] },
+  { lvl: 'B2', es: 'No creo que valga la pena discutir algo tan insignificante.', en: 'I do not think it is worth arguing about something so insignificant.', a: 0,
+    opts: ['I do not think it is worth arguing about something so insignificant.', 'I do not think anything we discussed was insignificant.', 'I believe it is worth discussing this, however small it is.'] },
+  { lvl: 'C1', es: 'Por mucho que insistas, no pienso cambiar de opinión.', en: 'No matter how much you insist, I am not going to change my mind.', a: 0,
+    opts: ['No matter how much you insist, I am not going to change my mind.', 'Since you insist so much, I will think about changing my mind.', 'The more you insist, the more I doubt my own opinion.'] },
+  { lvl: 'C1', es: 'La conferencia, lejos de aclarar dudas, sembró aún más confusión.', en: 'Far from clearing up doubts, the talk created even more confusion.', a: 0,
+    opts: ['Far from clearing up doubts, the talk created even more confusion.', 'The talk cleared up the doubts that had been planted earlier.', 'The conference was far away, which caused some confusion.'] },
+  { lvl: 'C1', es: 'Apenas se hubo marchado cuando empezó a llover.', en: 'No sooner had he left than it began to rain.', a: 0,
+    opts: ['No sooner had he left than it began to rain.', 'He had barely arrived when it started to rain.', 'He left as soon as it stopped raining.'] },
+  { lvl: 'C2', es: 'De haberlo sabido, jamás me habría embarcado en semejante empresa.', en: 'Had I known, I would never have embarked on such an undertaking.', a: 0,
+    opts: ['Had I known, I would never have embarked on such an undertaking.', 'Knowing what I know now, I would gladly take on this task.', 'If I had found out in time, I would have left the company.'] },
+  { lvl: 'C2', es: 'Su discurso, plagado de rodeos, no hizo sino confundir al auditorio.', en: 'His speech, full of evasions, did nothing but confuse the audience.', a: 0,
+    opts: ['His speech, full of evasions, did nothing but confuse the audience.', 'His speech, though full of detours, ended up clarifying things for the audience.', 'He gave a speech that avoided confusing the audience.'] },
+  { lvl: 'C2', es: 'Por más que se empeñe, nadie le concederá el beneficio de la duda.', en: 'However hard he tries, no one will give him the benefit of the doubt.', a: 0,
+    opts: ['However hard he tries, no one will give him the benefit of the doubt.', 'As long as he insists, someone will give him the benefit of the doubt.', 'No one will let him explain himself, no matter what he says.'] }
+];
+
 const Tutor = (() => {
-  const T = { tab: 'explain', sentence: '', verb: '', prompt: 0 };
+  const T = { tab: 'explain', sentence: '', verb: '', prompt: 0, lt: null };
   const bookById = id => BOOKS.find(b => b.id === id);
   const PROMPTS = ['Describe your family. Who lives in your house?', 'Write about your morning. What did you do today?', 'Describe a place you love (a garden, a castle, a kitchen).', 'Write three sentences about your favorite character in the story.', 'Ask a question to a friend using ¿Cómo...? or ¿Dónde...?', 'Tell what you are going to do tomorrow (use "voy a").'];
 
@@ -147,14 +189,14 @@ const Tutor = (() => {
 
   /* ── screens ── */
   function render() {
-    const tabs = [['explain', 'Explain'], ['verbs', 'Verbs'], ['grammar', 'Grammar'], ['write', 'Write']];
+    const tabs = [['explain', 'Explain'], ['verbs', 'Verbs'], ['grammar', 'Grammar'], ['write', 'Write'], ['level', 'Level']];
     if (Tutor.pending) { const p = Tutor.pending; Tutor.pending = null; if (p.sentence) { T.tab = 'explain'; T.sentence = p.sentence; } if (p.verb) { T.tab = 'verbs'; T.verb = p.verb; } }
-    setMain(`<section class="tutor"><header class="shead2"><div class="label">Tu tutor</div><h1>Spanish Tutor</h1><p class="sub">Works fully offline. It explains the story's Spanish, grammar and verbs step by step.</p></header>
+    setMain(`<section class="tutor"><header class="shead2"><div class="label">Tu tutor</div><h1>Spanish Tutor</h1><p class="sub">Works fully offline. Find your A1–C2 level, then explore the story's Spanish, grammar and verbs step by step.</p></header>
       <div class="seg" role="tablist">${tabs.map(([id, l]) => `<button class="${T.tab === id ? 'on' : ''}" role="tab" data-act="tutTab" data-t="${id}">${l}</button>`).join('')}</div>
       <div id="tbody">${body()}</div></section>`);
     wire();
   }
-  function body() { return { explain: explainHTML, verbs: verbsHTML, grammar: grammarHTML, write: writeHTML }[T.tab](); }
+  function body() { return { explain: explainHTML, verbs: verbsHTML, grammar: grammarHTML, write: writeHTML, level: levelHTML }[T.tab](); }
 
   function explainHTML() {
     const bookOpts = BOOKS.flatMap(b => b.chapters.map((c, i) => `<option value="${b.id}|${i}">${esc(b.title)} · ${i + 1}. ${esc(c.title)}</option>`)).join('');
@@ -221,6 +263,64 @@ const Tutor = (() => {
       ${ST.writing.length ? `<div class="card"><span class="label">Your recent writing</span>${ST.writing.slice(0, 3).map(w => `<p class="es">${esc(w.text)}</p>`).join('')}</div>` : ''}`;
   }
 
+  /* ── level test ── */
+  const TIER = lv => lv === 'A0' ? 'Just starting' : lv[0] === 'A' ? 'Beginner' : lv[0] === 'B' ? 'Intermediate' : 'Advanced';
+  const LEVEL_DESC = {
+    A0: 'You are at the very start. Read the shortest A1 stories with English under every sentence, and save the words you meet.',
+    A1: 'You can read short, simple sentences about everyday things. The A1 stories with English beside you are a good fit.',
+    A2: 'You handle short texts about daily life and the past. Move on to the A2 stories and try hiding the English first.',
+    B1: 'You follow a whole short story and most of its grammar. Read a page without checking the translation, then check yourself.',
+    B2: 'You read comfortably and catch the sense of longer sentences. Try Learning or Immersion mode and only tap words you truly do not know.',
+    C1: 'You read complex, literary Spanish with ease. Read the hardest chapters with no English, and build your notebook from what surprises you.',
+    C2: 'You read at a near-native level. Enjoy the stories for pleasure and use the quizzes to keep your reading sharp.'
+  };
+  function ltResult() {
+    const per = {}; LT_LEVELS.forEach(l => per[l] = { ok: 0, n: 0 });
+    let ok = 0;
+    LEVEL_TEST.forEach((q, i) => { per[q.lvl].n++; if (T.lt.picks[i] === q.a) { per[q.lvl].ok++; ok++; } });
+    let level = 'A0';
+    for (const l of LT_LEVELS) { if (per[l].ok >= Math.ceil(per[l].n * 2 / 3)) level = l; else break; }
+    return { level, ok, total: LEVEL_TEST.length, per };
+  }
+  function ltResultHTML(r) {
+    const shown = r.level === 'A0' ? 'Pre-A1' : r.level;
+    const saved = S.level === r.level || (r.level === 'A0' && S.level === 'A1');
+    const bars = LT_LEVELS.map(l => `<div class="ltbar"><b>${l}</b><div class="bar"><i style="width:${Math.round(r.per[l].ok / r.per[l].n * 100)}%"></i></div><small>${r.per[l].ok}/${r.per[l].n}</small></div>`).join('');
+    return `<div class="card result"><span class="label">Your reading level</span>
+      <div class="row"><span class="lvl biglvl">${shown}</span><h2 class="h3">${TIER(r.level)}</h2></div>
+      <p>${esc(LEVEL_DESC[r.level])}</p>
+      <p class="small">${r.ok} of ${r.total} sentences right · ${new Date(r.ts).toLocaleDateString()}</p>
+      <span class="label">What you got right at each level</span><div class="ltbars">${bars}</div>
+      <p class="small">A1–A2 is beginner, B1–B2 is intermediate, C1–C2 is advanced. A level counts only if you got at least 2 of its 3 sentences right, and the bands must line up, so one lucky guess does not move you up.</p>
+      <div class="row wrap">${saved ? '<span class="okline">Saved as your level</span>' : `<button class="btn primary" data-act="ltSave">Use ${r.level === 'A0' ? 'A1' : r.level} as my level</button>`}<button class="btn ghost" data-act="ltRetake">Take the test again</button><a class="btn ghost" href="#/library">Browse the library</a></div>
+      <p class="small">You can change this later in Settings → Learning level.</p></div>`;
+  }
+  function levelHTML() {
+    if (T.lt) {
+      const q = LEVEL_TEST[T.lt.i], n = LEVEL_TEST.length, pick = T.lt.picks[T.lt.i], show = T.lt.show;
+      if (!T.lt.opts) T.lt.opts = shuffle(q.opts.map((t, j) => ({ t, j })));
+      const right = show && pick === q.a;
+      const opts = T.lt.opts.map(o => {
+        let cls = 'opt';
+        if (show && o.j === q.a) cls += ' right'; else if (show && o.j === pick) cls += ' wrong';
+        return `<button class="${cls}" data-act="ltPick" data-i="${o.j}"${show ? ' disabled' : ''}>${esc(o.t)}</button>`;
+      }).join('');
+      return `<div class="card"><div class="row" style="justify-content:space-between"><span class="label">Sentence ${T.lt.i + 1} of ${n}</span><span class="lvl">${q.lvl}</span></div>
+        <div class="bar"><i style="width:${Math.round((T.lt.i + (show ? 1 : 0)) / n * 100)}%"></i></div>
+        <p class="sbig">${esc(q.es)}</p>
+        <p class="small">What does this sentence mean?</p>
+        <div class="opts">${opts}</div>
+        ${show ? `<div class="note"><span class="label">${right ? 'Correct' : 'Not quite'}</span><p class="es">${esc(q.es)}</p><p>${esc(q.en)}</p></div>
+          <div class="row end"><button class="btn primary" data-act="ltNext">${T.lt.i === n - 1 ? 'See my level' : 'Next sentence'}</button></div>` : ''}</div>`;
+    }
+    if (ST.levelTest) return ltResultHTML(ST.levelTest);
+    return `<div class="card"><span class="label">Placement test</span><h2 class="h3">Find your Spanish level</h2>
+      <p>Eighteen short sentences, from A1 to C2. For each one, choose the English meaning. They start easy and get harder, so do not worry if the last ones feel far above you.</p>
+      <ul class="ltlist"><li><b>A1–A2 · beginner</b> — everyday words, present and past.</li><li><b>B1–B2 · intermediate</b> — longer sentences, perfect tense and subjunctive.</li><li><b>C1–C2 · advanced</b> — literary tenses, idioms and nuance.</li></ul>
+      <p class="small">No timer. It takes about three minutes and works offline. The result is saved here and you can use it as your level.</p>
+      <div class="row wrap"><button class="btn primary" data-act="ltStart">Start the test · 18 sentences</button></div></div>`;
+  }
+
   function wire() {
     const sel = $('#tchap');
     if (sel) sel.addEventListener('change', () => {
@@ -239,6 +339,32 @@ const Tutor = (() => {
   ACT.vGo = () => { T.verb = $('#vinp').value; $('#vout').innerHTML = verbOut(T.verb); };
   ACT.wPrompt = () => { T.prompt = (T.prompt + 1) % PROMPTS.length; render(); };
   ACT.wChar = el => { const a = $('#wtxt'); const p = a.selectionStart; a.value = a.value.slice(0, p) + el.dataset.ch + a.value.slice(p); a.focus(); a.setSelectionRange(p + 1, p + 1); };
+  ACT.ltStart = () => { T.lt = { i: 0, picks: [], show: false, opts: null }; render(); $('#tbody').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  ACT.ltPick = el => {
+    if (!T.lt || T.lt.show) return;
+    T.lt.picks[T.lt.i] = +el.dataset.i; T.lt.show = true;
+    sfx(T.lt.picks[T.lt.i] === LEVEL_TEST[T.lt.i].a ? 'ok' : 'bad');
+    $('#tbody').innerHTML = body();
+  };
+  ACT.ltNext = () => {
+    if (!T.lt) return;
+    if (T.lt.i >= LEVEL_TEST.length - 1) {
+      ST.levelTest = { ...ltResult(), ts: Date.now() };
+      T.lt = null; save(); sfx('star'); render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    T.lt.i++; T.lt.show = false; T.lt.opts = null;
+    $('#tbody').innerHTML = body();
+    $('#tbody').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  ACT.ltRetake = () => ACT.ltStart();
+  ACT.ltSave = () => {
+    const r = ST.levelTest; if (!r) return;
+    S.level = LT_LEVELS.includes(r.level) ? r.level : 'A1';
+    saveSettings(); toast(`Saved: ${r.level === 'A0' ? 'A1' : r.level} is your level`); sfx('star');
+    $('#tbody').innerHTML = body();
+  };
   ACT.wCheck = () => {
     const t = $('#wtxt').value.trim(); if (!t) { toast('Write a sentence first.'); return; }
     const m = typedCheck(t), tk = tokens(t), known = tk.filter(x => LEX[x.lw]).length;

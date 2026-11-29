@@ -1,6 +1,6 @@
 'use strict';
 /* ───────────────────────── core: helpers, storage, settings, router ───────────────────────── */
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const APP_NAME = 'Biblioteca de las Rosas';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -47,7 +47,8 @@ const ST_DEFAULT = () => ({
   mistakes: [],   // {b,c,i,ts}
   days: {},       // yyyy-mm-dd -> true
   readSents: { plain: 0, helped: 0 },  // sentences left without / with a translation check
-  writing: []     // {ts,text}
+  writing: [],    // {ts,text}
+  levelTest: null // {level, ok, total, per, ts} from the tutor's placement test
 });
 let ST = ST_DEFAULT();
 
