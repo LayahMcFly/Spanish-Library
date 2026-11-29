@@ -3,6 +3,7 @@
 (async function init() {
   applySettings();
   await loadState();
+  Know.migrate();
   finalizeBooks();
   FX.refresh();
   window.addEventListener('online', checkVersion);

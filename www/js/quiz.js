@@ -104,6 +104,7 @@ const Quiz = (() => {
     }
     const nu = normAns(val), hit = it.a.find(x => normAns(x) === nu);
     const ok = !!hit; if (ok) r.pts++;
+    if (it.k === 'fill' && !it.onAnswer) (ok ? r.wordsOk : r.wordsBad).push(it.a[0].toLowerCase());   // review items score themselves
     let html;
     if (ok) {
       const accentOff = rawAns(val) !== rawAns(hit);
@@ -119,6 +120,12 @@ const Quiz = (() => {
   function finish() {
     const r = run; r.finished = true;
     const pct = r.total ? Math.round(r.pts / r.total * 100) : 0;
+    /* answers decide how well the words behind them are known */
+    const wasLearned = {};
+    for (const w of new Set(r.wordsOk.concat(r.wordsBad))) wasLearned[w] = !!(ST.words[w] || {}).learned;
+    for (const w of new Set(r.wordsOk)) Know.bump(w, Know.K.right);
+    for (const w of new Set(r.wordsBad)) Know.bump(w, Know.K.wrong);
+    const learnedNow = [...new Set(r.wordsOk)].filter(w => (ST.words[w] || {}).learned && !wasLearned[w]);
     let msg = pct >= 85 ? '¡Excelente!' : pct >= 60 ? '¡Muy bien!' : '¡Buen intento!';
     let completion = '';
     if (r.mode === 'chapter') {
@@ -137,6 +144,7 @@ const Quiz = (() => {
       <div class="score"><b>${r.pts}</b><span>/ ${r.total}</span><em>${pct}%</em></div>${completion}
       <div class="grid2"><div class="note"><span class="label">Correct answers</span><p>${r.log.filter(x => x.ok).length} of ${r.log.length} questions</p></div>
       <div class="note"><span class="label">Areas to practice</span>${Object.keys(bad).length ? Object.keys(bad).map(k => `<p><b>${esc(KIND_LABEL[k])}</b>: ${esc(tips[k])}</p>`).join('') : '<p>Nothing! Everything went well.</p>'}</div></div>
+      ${learnedNow.length ? `<div class="note left"><span class="label">Now learned</span><p>${learnedNow.map(w => `<b>${esc(w)}</b>`).join(' · ')}</p><p class="small">A word becomes learned at 80% knowledge. Keep reading sentences with it without the translation to hold it there.</p></div>` : ''}
       ${wrongList.length ? `<div class="note left"><span class="label">Questions to review</span>${wrongList.map(x => `<p>• ${esc(x.q)}</p>`).join('')}</div>` : ''}
       ${uniq.length ? `<div class="note left"><span class="label">Words in this quiz</span><div class="chips">${uniq.map(w => { const e = lookup(w); return `<span class="chip"><b>${esc(w)}</b> ${esc(e.gloss)}</span>`; }).join('')}</div><button class="btn gold" data-act="saveQuizWords">Save these words to my notebook</button></div>` : ''}
       <div class="stack">
@@ -149,7 +157,7 @@ const Quiz = (() => {
     let n = 0;
     for (const w of run.uniq) {
       const e = lookup(w); const s = (SENTS_BY_LEMMA[e.lemma] || [])[0];
-      if (!ST.words[w]) ST.words[w] = { form: w, lemma: e.lemma, pos: e.pos, en: e.gloss, lemEn: e.en, book: s ? s.book : run.b, ch: s ? s.ch : run.c, sid: s ? s.id : '', saved: true, learned: false, review: false, streak: 0, ts: Date.now() };
+      if (!ST.words[w]) ST.words[w] = { form: w, lemma: e.lemma, pos: e.pos, en: e.gloss, lemEn: e.en, book: s ? s.book : run.b, ch: s ? s.ch : run.c, sid: s ? s.id : '', saved: true, learned: false, review: false, score: 0, plain: 0, helps: 0, ts: Date.now() };
       else if (!ST.words[w].saved) ST.words[w].saved = true; else continue;
       n++;
     }
@@ -161,6 +169,7 @@ const Quiz = (() => {
   function chapter(bid, c) {
     const b = bookById(bid); c = +c;
     if (!b || !b.chapters[c]) return go('/library');
+    if (!Reader.unlocked(b, c)) { toast('Finish (or skip) the quiz for the previous chapter first.'); return go('/book/' + bid); }
     const items = b.chapters[c].quiz.map((q, i) => {
       const words = q.k === 'vocab' ? (q.q.match(/"([^"]+)"/g) || []).map(x => x.replace(/"/g, '').toLowerCase()).filter(w => !w.includes(' ')) : [];
       return prepare(q, { mode: 'chapter', b: bid, c, i0: i, words });
@@ -176,10 +185,10 @@ const Quiz = (() => {
   function vocabReview() {
     const pool = Object.values(ST.words).filter(w => w.saved && !w.learned);
     if (pool.length < 1) { setMain(`<div class="empty">${ORNAMENT}<h2>Nothing to review yet</h2><p>Save some words from the stories first. Tap a word while reading, then choose “Save to vocabulary”.</p><a class="btn primary" href="#/notebook">Back to notebook</a></div>`); return; }
-    const picked = shuffle(pool.sort((a, b) => (b.review - a.review) || (a.streak - b.streak))).slice(0, 10);
+    const picked = pool.slice().sort((a, b) => (a.score || 0) - (b.score || 0)).slice(0, 10);   // weakest words first
     const allGl = [...new Set(Object.values(LEX).map(e => e.gloss))];
     const items = picked.map((w, n) => {
-      const upd = ok => { const rec = ST.words[w.form]; if (!rec) return; if (ok) { rec.streak = (rec.streak || 0) + 1; if (rec.streak >= 3) { rec.learned = true; rec.review = false; } } else { rec.streak = 0; rec.review = true; } };
+      const upd = ok => Know.bump(w.form, ok ? Know.K.right : Know.K.wrong);
       const sent = SENT_BY_ID[w.sid];
       if (n % 2 === 0 || pool.length < 1) {
         const wrong = shuffle(allGl.filter(g => g !== w.en && !g.includes(w.en) && g.length < 28)).slice(0, 3);
@@ -187,7 +196,7 @@ const Quiz = (() => {
       }
       return prepare(Q.fill(`Write the Spanish word for: ${w.en}`, [w.form], sent ? sent.es : null, `In the story: "${w.form}" = ${w.en}.`, w.form[0] + ' ' + '_ '.repeat(w.form.length - 1)), { mode: 'review', onAnswer: upd, kind: 'Vocabulary review' });
     });
-    start({ items, mode: 'review', title: 'Vocabulary review', sub: 'Three correct answers in a row mark a word as learned', back: '#/notebook' });
+    start({ items, mode: 'review', title: 'Vocabulary review', sub: 'Right answers raise the knowledge score; 80% marks a word as learned', back: '#/notebook' });
   }
   return { chapter, mistakes, vocabReview };
 })();

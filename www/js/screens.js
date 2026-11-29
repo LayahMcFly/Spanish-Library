@@ -46,10 +46,12 @@ function renderLibrary() {
   const last = ST.recent.map(Lib.bk).filter(b => b && Lib.stats(b).started && !Lib.stats(b).finished)[0];
   const recent = ST.recent.map(Lib.bk).filter(Boolean).slice(0, 4);
   const lastP = last && ST.progress[last.id];
+  const lastPages = last && lastP ? Reader.pagesOf(last, lastP.ch).length : 0;
+  const lastPage = lastP ? Math.min(lastP.page || 0, Math.max(0, lastPages - 1)) : 0;
   const bms = ST.bookmarks;
   let main = '';
   if (Lib.tab === 'shelf') {
-    main = `${last && !Lib.q && Lib.status === 'all' && Lib.level === 'all' ? `<section class="hero"><div class="hcover">${coverHTML(last)}</div><div class="hinfo"><span class="label">Continue reading</span><h2>${esc(last.title)}</h2><p>Chapter ${lastP.ch + 1}: ${esc(last.chapters[lastP.ch].title)}</p><div class="bar"><i style="width:${Lib.stats(last).pct}%"></i></div><a class="btn primary" href="#/read/${last.id}/${lastP.ch}/${lastP.page}">Continue · page ${lastP.page + 1}</a></div></section>` : ''}
+    main = `${last && !Lib.q && Lib.status === 'all' && Lib.level === 'all' ? `<section class="hero"><div class="hcover">${coverHTML(last)}</div><div class="hinfo"><span class="label">Continue reading</span><h2>${esc(last.title)}</h2><p>Chapter ${lastP.ch + 1}: ${esc(last.chapters[lastP.ch].title)}</p><div class="bar"><i style="width:${Lib.stats(last).pct}%"></i></div><a class="btn primary" href="#/read/${last.id}/${lastP.ch}/${lastPage}">Continue · page ${lastPage + 1}</a></div></section>` : ''}
       ${recent.length && !Lib.q && Lib.status === 'all' && Lib.level === 'all' ? `<section><h2 class="h2">Recently opened</h2><div class="recent">${recent.map(b => `<a class="rcard" href="#/book/${b.id}"><div class="rc">${coverHTML(b)}</div><span>${esc(b.title)}</span></a>`).join('')}</div></section>` : ''}
       <section><h2 class="h2">The shelf</h2>${books.length ? `<div class="shelf">${books.map(bookCard).join('')}</div>` : `<div class="empty small">${ORNAMENT}<p>${Lib.level !== 'all' && BOOKS.every(b => !levelsOf(b).includes(Lib.level)) ? `There are no ${Lib.level} stories yet.` : 'No stories match your search.'}</p><button class="btn ghost" data-act="clearFilters">Clear filters</button></div>`}</section>`;
   } else {
@@ -97,8 +99,8 @@ Routes.book = renderBook;
 /* ── progress dashboard ── */
 function streak() {
   const days = ST.days; let n = 0; const d = new Date();
-  if (!days[d.toISOString().slice(0, 10)]) d.setDate(d.getDate() - 1);
-  while (days[d.toISOString().slice(0, 10)]) { n++; d.setDate(d.getDate() - 1); }
+  if (!days[dateKey(d)]) d.setDate(d.getDate() - 1);
+  while (days[dateKey(d)]) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 function renderProgress() {
@@ -107,12 +109,14 @@ function renderProgress() {
   const chapters = stats.reduce((n, x) => n + x.s.doneCh, 0);
   const pages = stats.reduce((n, x) => n + x.s.read, 0);
   const words = Object.values(ST.words), saved = words.filter(w => w.saved).length, learned = words.filter(w => w.learned).length;
+  const rs = ST.readSents || { plain: 0, helped: 0 }, readSeen = rs.plain + rs.helped;
+  const noHelp = readSeen ? Math.round(rs.plain / readSeen * 100) : null;
   const latest = {}; ST.quizLog.forEach(q => latest[q.book + ':' + q.ch] = q.pct);
   const vals = Object.values(latest), avg = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
   const ks = Object.entries(ST.kindStats).filter(([, v]) => v.bad > 0).map(([k, v]) => ({ k, bad: v.bad, ok: v.ok, rate: Math.round(v.ok / (v.ok + v.bad) * 100) })).sort((a, b) => a.rate - b.rate);
   const tile = (n, l) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`;
   setMain(`<section class="progress"><header class="shead2"><div class="label">Tu camino</div><h1>Your progress</h1><p class="sub">Everything here is counted from what you actually did.</p></header>
-    <div class="tiles">${tile(started, 'Books started')}${tile(completed, 'Books completed')}${tile(chapters, 'Chapters completed')}${tile(pages, 'Pages read')}${tile(saved, 'Words saved')}${tile(learned, 'Words learned')}${tile(avg === null ? '—' : avg + '%', 'Quiz average')}${tile(streak() + (streak() === 1 ? ' day' : ' days'), 'Reading streak')}</div>
+    <div class="tiles">${tile(started, 'Books started')}${tile(completed, 'Books completed')}${tile(chapters, 'Chapters completed')}${tile(pages, 'Pages read')}${tile(saved, 'Words saved')}${tile(learned, 'Words learned')}${tile(noHelp === null ? '—' : noHelp + '%', 'Read without help')}${tile(avg === null ? '—' : avg + '%', 'Quiz average')}${tile(streak() + (streak() === 1 ? ' day' : ' days'), 'Reading streak')}</div>
     <h2 class="h2">Books</h2>${stats.map(({ b, s }) => `<a class="prow" href="#/book/${b.id}"><b>${esc(b.title)}</b><div class="bar"><i style="width:${s.pct}%"></i></div><small>${s.pct}% · ${s.doneCh}/${b.chapters.length} chapters</small></a>`).join('')}
     <h2 class="h2">Areas that need practice</h2>${ks.length ? ks.map(x => `<div class="prow"><b>${esc(KIND_LABEL[x.k])}</b><div class="bar warn"><i style="width:${x.rate}%"></i></div><small>${x.rate}% correct (${x.bad} missed)</small></div>`).join('') : '<p class="muted">Take a chapter quiz and your weaker areas will show up here.</p>'}
     <div class="row wrap"><a class="btn primary" href="#/review/mistakes">Review my mistakes${ST.mistakes.length ? ` (${ST.mistakes.length})` : ''}</a><a class="btn ghost" href="#/notebook">Vocabulary notebook</a></div>
@@ -132,7 +136,7 @@ const Controls = {
     width: { type: 'range', label: 'Reading width', min: 460, max: 900, step: 20, unit: 'px' },
     theme: { type: 'seg', label: 'Reading theme', opts: [['light', 'Light'], ['dark', 'Dark']] },
     sentHL: { type: 'toggle', label: 'Highlight selected sentence' },
-    vocabHL: { type: 'toggle', label: 'Highlight saved and new words', sub: 'Yellow = new, blue = saved, green = learned.' },
+    vocabHL: { type: 'toggle', label: 'Highlight saved words', sub: 'Blue = saved in your notebook, green = learned. Words you only look up stay plain.' },
     anim: { type: 'toggle', label: 'Animations', sub: 'Floating petals, page turns and sparkles. Also off automatically if your device asks for reduced motion.' },
     sound: { type: 'toggle', label: 'Sound effects' },
     rate: { type: 'range', label: 'Spanish audio speed', min: 0.4, max: 1.2, step: 0.05, unit: '×' },

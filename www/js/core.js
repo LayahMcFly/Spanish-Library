@@ -1,13 +1,14 @@
 'use strict';
 /* ───────────────────────── core: helpers, storage, settings, router ───────────────────────── */
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const APP_NAME = 'Biblioteca de las Rosas';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-const today = () => new Date().toISOString().slice(0, 10);
+const dateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => dateKey(new Date());
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const stripAccents = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -35,7 +36,7 @@ function applySettings() {
 
 /* ── persistent state (IndexedDB + localStorage mirror) ── */
 const ST_DEFAULT = () => ({
-  v: 1, ts: 0,
+  v: 2, ts: 0,
   progress: {},   // bookId -> {ch,page,last, pages:{"c:p":1}, chapters:{c:{done,skipped,best,last,total}}}
   bookmarks: [],  // {book,ch,page,ts}
   saved: {},      // bookId -> true
@@ -45,6 +46,7 @@ const ST_DEFAULT = () => ({
   kindStats: {},  // kind -> {ok,bad}
   mistakes: [],   // {b,c,i,ts}
   days: {},       // yyyy-mm-dd -> true
+  readSents: { plain: 0, helped: 0 },  // sentences left without / with a translation check
   writing: []     // {ts,text}
 });
 let ST = ST_DEFAULT();
@@ -99,7 +101,11 @@ function save(now) {
   clearTimeout(saveTimer); saveTimer = setTimeout(write, 250);
 }
 window.addEventListener('pagehide', () => save(true));
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  if (typeof Reader !== 'undefined' && Reader.credit) Reader.credit();
+  save(true);
+});
 
 function markDay() { const d = today(); if (!ST.days[d]) { ST.days[d] = true; } }
 
@@ -110,22 +116,51 @@ function toast(msg, ms = 2800) {
   $('#toasts').appendChild(t);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, ms);
 }
+/* Every open panel owns one history entry, so the phone's back button (and the browser's)
+   closes the panel instead of leaving the reader. */
+let sheetHistory = false, sheetPopping = false, sheetDismissed = null;
 function openSheet(html, cls = '') {
   const w = $('#sheetWrap'); const s = $('#sheet');
   s.className = 'sheet ' + cls; s.innerHTML = html;
   w.classList.toggle('passive', cls.includes('passive'));
   w.hidden = false; requestAnimationFrame(() => w.classList.add('open'));
+  if (!sheetHistory) { sheetHistory = true; history.pushState({ sheet: 1 }, ''); }
 }
-function closeSheet() {
+function hideSheet() {
   const w = $('#sheetWrap'); w.classList.remove('open');
   setTimeout(() => { if (!w.classList.contains('open')) w.hidden = true; }, 220);
+  document.body.classList.remove('sheetopen');
   if (typeof Reader !== 'undefined') Reader.onSheetClosed();
 }
+/* Resolves after the panel's history entry is gone, so a caller that navigates
+   straight after closing ("Leave quiz") does not have its navigation undone. */
+function closeSheet() {
+  sheetDismissed = null;                 // closed by a button: no answer is owed
+  hideSheet();
+  if (!sheetHistory) return Promise.resolve();
+  sheetHistory = false; sheetPopping = true;
+  return new Promise(res => {
+    let t = 0;
+    const done = () => { clearTimeout(t); removeEventListener('popstate', done); res(); };
+    t = setTimeout(done, 400);           // fallback if the browser never reports the step
+    addEventListener('popstate', done, { once: true });
+    history.back();
+  });
+}
+addEventListener('popstate', () => {
+  if (sheetPopping) { sheetPopping = false; return; }   // our own history.back()
+  if (!sheetHistory) return;
+  sheetHistory = false;
+  const cb = sheetDismissed; sheetDismissed = null;
+  hideSheet();
+  if (cb) cb();                                           // dismissed with the back button
+});
 function confirmBox(msg, yes = 'Yes', no = 'Cancel') {
   return new Promise(res => {
     openSheet(`<div class="confirm"><p>${esc(msg)}</p><div class="row end"><button class="btn ghost" data-act="cfNo">${esc(no)}</button><button class="btn danger" data-act="cfYes">${esc(yes)}</button></div></div>`, 'small');
-    ACT.cfYes = () => { closeSheet(); res(true); };
-    ACT.cfNo = () => { closeSheet(); res(false); };
+    sheetDismissed = () => res(false);
+    ACT.cfYes = () => { closeSheet().then(() => res(true)); };
+    ACT.cfNo = () => { closeSheet().then(() => res(false)); };
   });
 }
 function showError(err) {
@@ -224,6 +259,7 @@ function route() {
   const path = location.hash.slice(1) || '/library';
   const parts = path.split('/').filter(Boolean);
   const name = parts[0] || 'library';
+  if (currentRoute === 'read' && name !== 'read' && typeof Reader !== 'undefined') Reader.credit();
   currentRoute = name;
   closeSheetNow();
   const fn = Routes[name] || Routes.library;
@@ -235,7 +271,14 @@ function route() {
   renderTabs(name);
   $('#app').dataset.view = name;
 }
-function closeSheetNow() { const w = $('#sheetWrap'); w.classList.remove('open'); w.hidden = true; }
+function closeSheetNow() {
+  sheetHistory = false; sheetPopping = false;
+  const cb = sheetDismissed; sheetDismissed = null;
+  const w = $('#sheetWrap'); w.classList.remove('open'); w.hidden = true;
+  document.body.classList.remove('sheetopen');
+  if (typeof Reader !== 'undefined') Reader.onSheetClosed();
+  if (cb) cb();
+}
 window.addEventListener('hashchange', route);
 
 const TABS = [

@@ -1,7 +1,8 @@
 'use strict';
 /* ───────────── reading screen: pages, sentence + word selection, bookmarks ───────────── */
 const Reader = (() => {
-  const R = { book: null, ch: 0, page: 0, sel: null, ctxWord: null, revealed: new Set(), dir: 'next' };
+  const R = { book: null, ch: 0, page: 0, sel: null, ctxWord: null, revealed: new Set(), dir: 'next', pageKey: null, pageSents: [], helped: new Set() };
+  const credited = new Set();
   const PER_PAGE = 6;
   const pageCache = {};
 
@@ -20,10 +21,34 @@ const Reader = (() => {
   const unlocked = (b, c) => c === 0 || !!(chInfo(b.id, c - 1).done || chInfo(b.id, c - 1).skipped);
   const bookById = id => BOOKS.find(b => b.id === id);
 
+  /* ── knowledge score bookkeeping for the page being read ── */
+  function credit() {
+    if (!R.pageKey || credited.has(R.pageKey)) return;
+    credited.add(R.pageKey);
+    Know.creditPage(R.pageSents.map(id => SENT_BY_ID[id]).filter(Boolean), R.helped);
+    R.helped = new Set();
+  }
+  function enterPage(b, c, p, pages) {
+    const key = p < pages.length ? `${b.id}:${c}:${p}` : null;
+    if (key === R.pageKey) return;
+    credit();                       // the page we are leaving gets its reading credit
+    R.pageKey = key;
+    R.helped = new Set();
+    R.pageSents = key ? pages[p].flat().map(s => s.id) : [];
+  }
+  function markHelped(s, form) {
+    if (!s) return;
+    if (R.pageSents.includes(s.id)) {
+      if (R.helped.has(s.id)) return;   // counted once per page visit
+      R.helped.add(s.id);
+    }
+    Know.helpSentence(s, form);
+  }
+
   function hlClass(lw) {
     if (!S.vocabHL) return '';
     const w = ST.words[lw]; if (!w) return '';
-    return w.learned ? 'hl-learned' : w.saved ? 'hl-saved' : 'hl-new';
+    return w.learned ? 'hl-learned' : w.saved ? 'hl-saved' : '';   // looking a word up does not highlight it
   }
   function sentHTML(s) {
     let html = '', last = 0;
@@ -55,6 +80,7 @@ const Reader = (() => {
     p = clamp(parseInt(p ?? prog(id).page ?? 0, 10) || 0, 0, pages.length);
     if (R.book !== id || R.ch !== c) { R.revealed = new Set(); }
     R.book = id; R.ch = c; R.page = p; R.sel = null;
+    enterPage(b, c, p, pages);
     const pr = prog(id); pr.ch = c; pr.page = p; pr.last = Date.now();
     ST.recent = [id, ...ST.recent.filter(x => x !== id)].slice(0, 8);
     if (p < pages.length) pr.pages[c + ':' + p] = 1;
@@ -122,7 +148,7 @@ const Reader = (() => {
 
   function selectSentence(id) {
     const s = SENT_BY_ID[id]; if (!s) return;
-    markSel(id, null); sfx('star');
+    markSel(id, null); sfx('star'); markHelped(s);
     if (S.mode === 'learning') { R.revealed.add(id); const en = $(`.sent[data-id="${id}"] .en`); en && en.classList.add('show'); }
     sentenceSheet(s);
   }
@@ -146,9 +172,10 @@ const Reader = (() => {
     R.ctxWord = { lw, s, idx: tokens(s.es).findIndex(t => t.lw === lw && t.w === wEl.textContent) };
     if (!ST.words[lw]) {
       const e = lookup(lw);
-      ST.words[lw] = { form: lw, lemma: e ? e.lemma : lw, pos: e ? e.pos : '', en: e ? e.gloss : '', lemEn: e ? e.en : '', book: s.book, ch: s.ch, sid: s.id, saved: false, learned: false, review: false, streak: 0, ts: Date.now() };
+      ST.words[lw] = { form: lw, lemma: e ? e.lemma : lw, pos: e ? e.pos : '', en: e ? e.gloss : '', lemEn: e ? e.en : '', book: s.book, ch: s.ch, sid: s.id, saved: false, learned: false, review: false, score: 0, plain: 0, helps: 0, ts: Date.now() };
       save(); refreshHL();
     }
+    markHelped(s, lw);
     wordSheet(lw, s);
   }
   function contextExplain(e, lw, s, idx) {
@@ -163,13 +190,13 @@ const Reader = (() => {
     return { text: parts.join(' '), note };
   }
   function wordSheet(lw, s) {
-    const e = lookup(lw), rec = ST.words[lw] || {};
+    const e = lookup(lw), rec = Know.sync(ST.words[lw] || { form: lw, saved: false, learned: false });
     const w = R.ctxWord || { idx: 0 };
     if (!e) {
       openSheet(`<div class="shead"><span class="label">Word</span><button class="x" data-act="closeSheet">✕</button></div><h2 class="wword">${esc(lw)}</h2><p>This word is not in the offline dictionary yet.</p>`, 'passive'); return;
     }
     const ex = exampleFor(lw, s), cx = contextExplain(e, lw, s, w.idx);
-    const st = rec.learned ? ['learned', 'Learned'] : rec.saved ? ['saved', 'Saved'] : ['new', 'New'];
+    const st = rec.learned ? ['learned', 'Learned'] : rec.saved ? ['saved', 'In your notebook'] : ['new', 'Not saved'];
     const book = rec.book ? bookById(rec.book) : null;
     openSheet(`<div class="shead"><span class="label">Word</span><button class="x" data-act="closeSheet" aria-label="Close">✕</button></div>
       <div class="whead"><h2 class="wword">${esc(lw)}</h2><button class="iconbtn" data-act="speakWord" aria-label="Pronounce">🔊</button><span class="stat st-${st[0]}">${st[1]}</span></div>
@@ -179,16 +206,17 @@ const Reader = (() => {
         <div><dt>Part of speech</dt><dd>${esc(posLabel(e.pos))}</dd></div>
         ${e.lemma !== lw ? `<div><dt>Dictionary form</dt><dd>${esc(e.lemma)}${LEMMAS[e.lemma] ? ' — ' + esc(LEMMAS[e.lemma].en) : ''}</dd></div>` : ''}
       </dl>
+      <div class="note"><span class="label">Knowledge ${rec.score}%</span><div class="bar"><i style="width:${rec.score}%"></i></div><p class="small">${esc(Know.advice(rec))}</p><p class="small">Read without help: ${rec.plain} sentence${rec.plain === 1 ? '' : 's'} · Checked: ${rec.helps} time${rec.helps === 1 ? '' : 's'}</p></div>
       ${cx.text ? `<div class="note"><span class="label">Meaning in context</span><p>${esc(cx.text)}</p>${cx.note ? `<p class="small">${esc(cx.note)}</p>` : ''}</div>` : ''}
       ${ex ? `<div class="exbox"><span class="label">Example</span><p class="es">${esc(ex.es)}</p><p class="en">${esc(ex.en)}</p></div>` : ''}
       <div class="row wrap">
         <button class="btn ${rec.saved ? 'gold on' : 'primary'}" data-act="saveWord">${rec.saved ? '★ Saved to notebook' : '☆ Save to vocabulary'}</button>
-        <button class="btn ${rec.learned ? 'green on' : 'ghost'}" data-act="learnWord">${rec.learned ? '✓ Learned' : 'Mark as learned'}</button>
+        <button class="btn ghost" data-act="nbReview">Practice vocabulary</button>
       </div>
       <div class="row wrap small-row">
         <button class="btn ghost sm" data-act="wholeSent">Whole sentence</button>
         ${e.pos.startsWith('verb') ? `<button class="btn ghost sm" data-act="tutorVerb" data-v="${esc(e.lemma)}">Conjugation</button>` : ''}
-        <button class="btn ghost sm" data-act="removeWord">${rec.saved ? 'Remove from notebook' : 'Remove highlight'}</button>
+        <button class="btn ghost sm" data-act="removeWord">${rec.saved ? 'Remove from notebook' : 'Forget this word'}</button>
       </div>`, 'passive');
   }
   function refreshHL() { $$('.w').forEach(x => { x.classList.remove('hl-new', 'hl-saved', 'hl-learned'); const c = hlClass(x.dataset.w); if (c) x.classList.add(c); }); }
@@ -214,7 +242,7 @@ const Reader = (() => {
   ACT.nextPage = () => turn(1);
   ACT.prevPage = () => turn(-1);
   ACT.nextChapter = () => { const b = bookById(R.book); R.dir = 'next'; go(`/read/${b.id}/${R.ch + 1}/0`); };
-  ACT.revealPage = () => { const b = bookById(R.book); pagesOf(b, R.ch)[R.page].forEach(p => p.forEach(s => R.revealed.add(s.id))); $$('.sent .en').forEach(x => x.classList.add('show')); };
+  ACT.revealPage = () => { const b = bookById(R.book); pagesOf(b, R.ch)[R.page].forEach(p => p.forEach(s => { R.revealed.add(s.id); markHelped(s); })); $$('.sent .en').forEach(x => x.classList.add('show')); };
   ACT.skipQuiz = async () => {
     if (await confirmBox('Skip the quiz for now? You can still take it later from the chapter list.', 'Skip it', 'Not yet')) {
       chInfo(R.book, R.ch).skipped = true; save(); draw();
@@ -235,10 +263,9 @@ const Reader = (() => {
   ACT.wholeSent = () => selectSentence(R.ctxWord.s.id);
   ACT.tutorSent = () => { Tutor.pending = { sentence: Reader.curSent.es }; go('/tutor'); };
   ACT.tutorVerb = (el) => { Tutor.pending = { verb: el.dataset.v }; go('/tutor'); };
-  ACT.kwWord = (el) => { const lw = el.dataset.w; const s = SENTS_BY_LEMMA[LEX[lw].lemma]; R.ctxWord = { lw, s: s ? s[0] : null, idx: 0 }; const pg = pagesOf(bookById(R.book), R.ch)[R.page]; const first = pg.flat().find(x => tokens(x.es).some(t => t.lw === lw)) || (s && s[0]); R.ctxWord.s = first; R.ctxWord.idx = tokens(first.es).findIndex(t => t.lw === lw); markSel(first.id, $(`.sent[data-id="${first.id}"] .w[data-w="${lw}"]`)); if (!ST.words[lw]) { const e = lookup(lw); ST.words[lw] = { form: lw, lemma: e.lemma, pos: e.pos, en: e.gloss, lemEn: e.en, book: first.book, ch: first.ch, sid: first.id, saved: false, learned: false, review: false, streak: 0, ts: Date.now() }; save(); refreshHL(); } wordSheet(lw, first); };
+  ACT.kwWord = (el) => { const lw = el.dataset.w; const s = SENTS_BY_LEMMA[LEX[lw].lemma]; R.ctxWord = { lw, s: s ? s[0] : null, idx: 0 }; const pg = pagesOf(bookById(R.book), R.ch)[R.page]; const first = pg.flat().find(x => tokens(x.es).some(t => t.lw === lw)) || (s && s[0]); R.ctxWord.s = first; R.ctxWord.idx = tokens(first.es).findIndex(t => t.lw === lw); markSel(first.id, $(`.sent[data-id="${first.id}"] .w[data-w="${lw}"]`)); if (!ST.words[lw]) { const e = lookup(lw); ST.words[lw] = { form: lw, lemma: e.lemma, pos: e.pos, en: e.gloss, lemEn: e.en, book: first.book, ch: first.ch, sid: first.id, saved: false, learned: false, review: false, score: 0, plain: 0, helps: 0, ts: Date.now() }; save(); refreshHL(); } markHelped(first, lw); wordSheet(lw, first); };
   function mutateWord(fn) { const lw = R.ctxWord.lw; const w = ST.words[lw]; if (!w) return; fn(w, lw); save(); refreshHL(); wordSheet(lw, R.ctxWord.s); }
-  ACT.saveWord = () => mutateWord(w => { w.saved = !w.saved; if (!w.saved) w.learned = false; else sfx('ok'); });
-  ACT.learnWord = () => mutateWord(w => { w.learned = !w.learned; if (w.learned) { w.saved = true; w.review = false; sfx('ok'); } });
+  ACT.saveWord = () => mutateWord(w => { w.saved = !w.saved; if (w.saved) sfx('ok'); });
   ACT.removeWord = () => { const lw = R.ctxWord.lw; delete ST.words[lw]; save(); refreshHL(); closeSheet(); };
   ACT.readSettings = () => { openSheet(`<div class="shead"><span class="label">Reading settings</span><button class="x" data-act="closeSheet">✕</button></div>${Controls.html(['mode', 'assist', 'tapMode', 'esSize', 'enSize', 'lineH', 'width', 'sentHL', 'vocabHL'])}`, ''); };
 
@@ -251,6 +278,6 @@ const Reader = (() => {
     if (currentRoute !== 'read' || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
     if (e.key === 'ArrowRight') ACT.nextPage(); else if (e.key === 'ArrowLeft') ACT.prevPage(); else if (e.key === 'Escape') closeSheet();
   });
-  return { render, onSheetClosed, pagesOf, prog, chInfo, unlocked, bookById, refreshHL, R, sentenceSheet, redraw: () => draw() };
+  return { render, onSheetClosed, pagesOf, prog, chInfo, unlocked, bookById, refreshHL, R, sentenceSheet, credit, redraw: () => draw() };
 })();
 Routes.read = (id, c, p) => Reader.render(id, c, p);
