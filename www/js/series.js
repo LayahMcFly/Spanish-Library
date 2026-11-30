@@ -221,26 +221,43 @@ const Series = (() => {
   };
   ACT.epReplay = () => episode(STORY.book, P.c);
 
-  /* ───────────── the section: the story, then its episodes ───────────── */
+  /* ───────────── the section: a streaming-style hub for the story ───────────── */
   function render() {
     stop();
     const b = book();
     if (!b) return go('/library');
     const eps = b.chapters, seen = eps.filter((_, i) => watched(i)).length;
-    setMain(`<section class="series">
-      <header class="shead2"><div class="label">En vídeo</div><h1>Series</h1><p class="sub">Slow Spanish stories told as short animated episodes. One chapter is one episode, and the quiz waits at the end of it.</p></header>
-      <article class="sfeature"><a class="sfart" href="#/series/${STORY.book}/0" aria-label="Play episode 1"><img src="${STORY.bg(0)}" alt=""><span class="splay" aria-hidden="true">▶</span></a>
-        <div class="sfbody"><span class="label">Historia ${STORY.no}</span><h2>${esc(STORY.title)}</h2><p class="small">${esc(STORY.titleEn)}</p>
-          <p class="small">${eps.length} episodes · ${seen} watched · ${mins(eps.reduce((n, _, i) => n + sentsOf(i).length, 0))} min in all</p>
-          <div class="bar"><i style="width:${Math.round(seen / eps.length * 100)}%"></i></div>
-          <a class="btn primary" href="#/series/${STORY.book}/0">${seen ? 'Keep watching' : 'Start episode 1'}</a></div></article>
-      <h2 class="h2">Episodes</h2>
-      <ol class="eplist">${eps.map((ch, i) => {
+    const totalMin = mins(eps.reduce((n, _, i) => n + sentsOf(i).length, 0));
+    const nextIdx = Math.max(0, eps.findIndex((_, i) => !watched(i)));
+    const resume = seen ? nextIdx : 0;
+    const upNext = eps.map((ch, i) => ({ ch, i })).filter(x => !watched(x.i) && x.i > resume).slice(0, 4);
+    setMain(`<section class="series nf">
+      <div class="nfhero"><img src="${STORY.bg(resume)}" alt="">
+        <div class="nfheroin">
+          <span class="nfkicker">Serie original · Slow Spanish</span>
+          <h1>${esc(STORY.title)}</h1>
+          <p class="nfen">${esc(STORY.titleEn)}</p>
+          <div class="nfmeta"><span class="nfa">A1–A2</span><span>${eps.length} episodios</span><span>${totalMin} min</span><span>Español lento</span><span>Subtítulos</span></div>
+          <p class="nfdesc">${esc(b.desc)}</p>
+          <div class="nfbtns">
+            <a class="nfplay" href="#/series/${STORY.book}/${resume}"><span aria-hidden="true">▶</span>${seen ? 'Seguir viendo' : 'Reproducir'} <small>Episodio ${resume + 1}</small></a>
+            <a class="nfghost" href="#/library">Leer el libro</a>
+          </div>
+          <div class="nfprog" role="img" aria-label="${seen} of ${eps.length} episodes watched"><i style="width:${Math.round(seen / eps.length * 100)}%"></i></div>
+          <p class="nfseen">${seen} de ${eps.length} episodios vistos</p>
+        </div></div>
+      ${seen && upNext.length ? `<div class="nfhead"><h2 class="nfh2">A continuación</h2></div>
+        <div class="nfrow">${upNext.map(({ ch, i }) => `<a class="nfcard" href="#/series/${STORY.book}/${i}"><div class="nfthumb"><img src="${STORY.bg(i)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(sentsOf(i).length)} min</span></div><b>${esc(ch.title)}</b><small>${esc(ch.summary || '')}</small></a>`).join('')}</div>` : ''}
+      <div class="nfhead"><h2 class="nfh2">Episodios</h2><span class="nfcount">${eps.length} · un cuestionario al final de cada uno</span></div>
+      <ol class="nflist">${eps.map((ch, i) => {
         const q = quizOf(i), w = watched(i), n = sentsOf(i).length;
-        const stat = q.done ? `<span class="stat st-learned">Quiz ${q.best}%</span>` : w ? '<span class="stat st-review">Watched</span>' : '<span class="stat st-new">New</span>';
-        return `<li><a href="#/series/${STORY.book}/${i}"><img src="${STORY.bg(i)}" alt="" loading="lazy"><span class="epno">${i + 1}</span><span class="ept"><b>${esc(ch.title)}</b><i>${esc(ch.titleEn)}</i><small>${n} sentences · ~${mins(n)} min · quiz at the end</small></span>${stat}</a></li>`;
+        const tag = q.done ? `Quiz ${q.best}%` : w ? 'Visto' : '';
+        return `<li class="nfep"><a href="#/series/${STORY.book}/${i}">
+          <div class="nfthumb"><img src="${STORY.bg(i)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(n)} min</span>${tag ? `<span class="nfscore">${tag}</span>` : ''}</div>
+          <div class="nfbody"><b>${esc(ch.title)}</b><i>${esc(ch.titleEn)}</i><p>${esc(ch.summary || '')}</p></div>
+        </a></li>`;
       }).join('')}</ol>
-      <div class="note left"><span class="label">More series</span><p>This is the first one. Each story becomes a series once its episodes and pictures are ready.</p></div>
+      <p class="nffoot">Cada episodio es un capítulo de la historia, con la narración lenta y la línea en inglés debajo. Al terminar, el cuestionario del capítulo desbloquea el siguiente.</p>
     </section>`);
   }
 
