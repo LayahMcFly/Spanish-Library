@@ -69,6 +69,8 @@ To add a book, copy the pattern in `www/data/book3.js` (each line is `Spanish ##
 
 The books stand in rows with their spines out, each spine printed with the title in as large a type as the spine allows, the English title after it when there is room, and the level at the foot. A shelf is filled right across the case before the library carries on down onto the shelf below. Drag a book downwards to pull it off the shelf: it comes towards the viewer and turns to face the screen, whichever way the case has been turned, and tapping the cover opens it. Dragging it back up, or tapping elsewhere on the shelf, slides it back into its place. To read the spines without taking books out, pinch (or scroll) to lean in on a row, drag sideways to slide along the shelf, and tap the little Full shelf button — or tap a shelf again — to step back out.
 
+The case stands in a cosy 3D bedroom: patterned wallpaper, a window with curtains, a rug, a plant, a floor lamp, botanical prints, a string of fairy lights and a ginger cat on the top shelf. All of it is drawn from simple geometry and small canvas textures, so it adds no downloads and works offline.
+
 The 3D shelf only runs when the device reports enough memory and CPU cores and has WebGL; otherwise, and whenever you search or filter, the flat CSS shelf is used. Turning it off is in Settings → Library.
 
 ## Known limits
