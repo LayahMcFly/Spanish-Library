@@ -84,7 +84,7 @@ function renderLibrary() {
     ${main}
     <section class="ao-add"><div class="ao-add-head"><span class="label">De internet</span><h2 class="h3">Add a free book in Spanish</h2>
       <p class="small">Search free, legal, public-domain books and comics. An English book is translated into Spanish sentence by sentence; a Spanish one gets an English line. Either way it stays on your shelf and reads offline.</p></div>
-      <form class="ao-form" id="libonline"><input class="field" id="libonlineq" type="search" placeholder="Buscar: cuentos, «Alicia por Carroll»…" aria-label="Search free books online" autocomplete="off"><button class="btn gold" type="submit">Buscar libros</button></form>
+      <form class="ao-form" id="libonline"><input class="field" id="libonlineq" type="search" placeholder="Buscar un libro…" aria-label="Search free books online" autocomplete="off"><button class="btn gold" type="submit">Buscar libros</button></form>
       <p class="small muted">Write a title, and the author too if you want to be precise: «Alicia por Lewis Carroll». Texts come from Open Library and the Internet Archive. Translation uses the free MyMemory service.</p></section>
     </section>`);
   const qi = $('#libq'); if (qi) qi.addEventListener('input', () => { Lib.q = qi.value; const p = qi.selectionStart; renderLibrary(); const n = $('#libq'); n.focus(); n.setSelectionRange(p, p); });
@@ -172,8 +172,9 @@ const Controls = {
     mode: { type: 'seg', label: 'Reading mode', opts: [['beginner', 'Beginner', 'Spanish + English under every sentence + word help'], ['learning', 'Learning', 'English appears when you tap a sentence'], ['immersion', 'Immersion', 'Spanish only; English in the help panel']] },
     assist: { type: 'toggle', label: 'English help opens automatically', sub: 'Show translations and explanations as soon as you tap. When off, you reveal them yourself.' },
     tapMode: { type: 'seg', label: 'Tap a word to…', opts: [['words', 'See the word'], ['sentences', 'Select the sentence']], sub: 'The ✦ button after each sentence always selects the whole sentence.' },
-    esSize: { type: 'range', label: 'Spanish text size', min: 16, max: 32, step: 1, unit: 'px' },
-    enSize: { type: 'range', label: 'English text size', min: 12, max: 26, step: 1, unit: 'px' },
+    lang: { type: 'seg', label: 'Language you read in', opts: [['es', 'Español'], ['en', 'English']], sub: 'The big line is this language and the other one waits underneath. Books brought in from the internet fill both sides as they translate, and the 🔊 buttons read the line you picked.' },
+    esSize: { type: 'range', label: 'Big line size', min: 16, max: 32, step: 1, unit: 'px' },
+    enSize: { type: 'range', label: 'Second line size', min: 12, max: 26, step: 1, unit: 'px' },
     lineH: { type: 'range', label: 'Line spacing', min: 1.3, max: 2.3, step: 0.05, unit: '' },
     width: { type: 'range', label: 'Reading width', min: 460, max: 900, step: 20, unit: 'px' },
     theme: { type: 'seg', label: 'Reading theme', opts: [['light', 'Light'], ['dark', 'Dark']] },
@@ -181,7 +182,7 @@ const Controls = {
     vocabHL: { type: 'toggle', label: 'Highlight saved words', sub: 'Blue = saved in your notebook, green = learned. Words you only look up stay plain.' },
     anim: { type: 'toggle', label: 'Animations', sub: 'Floating petals, page turns and sparkles. Also off automatically if your device asks for reduced motion.' },
     sound: { type: 'toggle', label: 'Sound effects' },
-    rate: { type: 'range', label: 'Spanish audio speed', min: 0.4, max: 1.2, step: 0.05, unit: '×' },
+    rate: { type: 'range', label: 'Reading audio speed', min: 0.4, max: 1.2, step: 0.05, unit: '×' },
     level: { type: 'seg', label: 'My Spanish level', opts: [['all', 'All'], ...LEVELS.map(l => [l, l])], sub: 'Set automatically by the Level test in the Tutor. Only A1 and A2 stories exist so far.' },
     shelf3d: { type: 'toggle', label: '3D bookshelf', sub: 'A real bookcase: drag to look around, take a book off the shelf and open it. Turn it off on older phones or to save data.' }
   },
@@ -207,6 +208,11 @@ document.addEventListener('input', e => {
   if (k === 'esSize' || k === 'enSize' || k === 'lineH' || k === 'width') { saveSettings(); applySettings(); return; }   // live, no redraw while dragging
   applyChange(k);
 });
+ACT.jumpTo = el => {
+  const t = document.getElementById(el.dataset.t);
+  if (!t) return;
+  window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 10, behavior: S.anim ? 'smooth' : 'auto' });
+};
 ACT.setSeg = el => {
   const k = el.dataset.k; S[k] = el.dataset.v;
   if (k === 'mode') S.assist = S.mode !== 'immersion';
@@ -216,20 +222,26 @@ ACT.setSeg = el => {
 };
 
 function renderSettings() {
-  setMain(`<section class="settings"><header class="shead2"><div class="label">Ajustes</div><h1>Settings</h1><p class="sub">Make the pages comfortable for long reading sessions.</p></header>
-    <div class="card"><h2 class="h3">Reading</h2>${Controls.html(['mode', 'assist', 'tapMode', 'esSize', 'enSize', 'lineH', 'width', 'theme', 'sentHL', 'vocabHL'])}
-      <div class="preview" aria-label="Preview"><p class="es">La reina abrió las puertas del castillo.</p><p class="en">The queen opened the doors of the castle.</p></div></div>
-    <div class="card"><h2 class="h3">Sound and motion</h2>${Controls.html(['anim', 'sound', 'rate'])}<button class="btn ghost" data-act="testVoice">🔊 Test the Spanish voice</button></div>
-    <div class="card"><h2 class="h3">Library</h2>${Controls.html(['shelf3d'])}<p class="small">The 3D shelf is only downloaded when your device can draw it, and it stays available offline after the first visit. On weaker phones, or when you search, the flat shelf is used.</p></div>
-    <div class="card"><h2 class="h3">Learning level</h2>${Controls.html(['level'])}</div>
-    <div class="card"><h2 class="h3">Your data</h2><p class="small">Everything is stored on this device only (IndexedDB with a copy in local storage). Export a backup before clearing your browser data or changing phones.</p>
+  /* the little preview speaks in whichever language you read in */
+  const pv = S.lang === 'en'
+    ? { big: 'The queen opened the doors of the castle.', small: 'La reina abrió las puertas del castillo.' }
+    : { big: 'La reina abrió las puertas del castillo.', small: 'The queen opened the doors of the castle.' };
+  setMain(`<section class="settings"><header class="shead2"><div class="label">Ajustes</div><h1>Settings</h1><p class="sub">Seven short sections: reading, language, sound, library, level, your data, about.</p></header>
+    <nav class="jump" aria-label="Go to a section">${[['reading', 'Reading'], ['language', 'Language'], ['sound', 'Sound'], ['library', 'Library'], ['learning', 'Level'], ['data', 'Your data'], ['about', 'About']].map(([id, l]) => `<button class="chip alt" data-act="jumpTo" data-t="set-${id}">${l}</button>`).join('')}</nav>
+    <div class="card" id="set-reading"><h2 class="h3">Reading</h2>${Controls.html(['mode', 'assist', 'tapMode', 'esSize', 'enSize', 'lineH', 'width', 'theme', 'sentHL', 'vocabHL'])}
+      <div class="preview" aria-label="Preview"><p class="es">${pv.big}</p><p class="en">${pv.small}</p></div></div>
+    <div class="card" id="set-language"><h2 class="h3">Language</h2>${Controls.html(['lang'])}<p class="small">The big line is the language you picked; the other one waits underneath, and a book from the internet fills it in as it translates. Word help, the dictionary and the tutor still explain Spanish.</p></div>
+    <div class="card" id="set-sound"><h2 class="h3">Sound and motion</h2>${Controls.html(['anim', 'sound', 'rate'])}<button class="btn ghost" data-act="testVoice">🔊 Test the voice</button></div>
+    <div class="card" id="set-library"><h2 class="h3">Library</h2>${Controls.html(['shelf3d'])}<p class="small">The 3D shelf is only downloaded when your device can draw it, and it stays available offline after the first visit. On weaker phones, or when you search, the flat shelf is used.</p></div>
+    <div class="card" id="set-learning"><h2 class="h3">Learning level</h2>${Controls.html(['level'])}</div>
+    <div class="card" id="set-data"><h2 class="h3">Your data</h2><p class="small">Everything is stored on this device only (IndexedDB with a copy in local storage). Export a backup before clearing your browser data or changing phones.</p>
       <div class="row wrap"><button class="btn primary" data-act="exportData">Export backup</button><label class="btn ghost filebtn">Import backup<input type="file" id="impfile" accept="application/json,.json" hidden></label><button class="btn danger" data-act="resetData">Erase all progress</button></div>
       <p class="small" id="storeInfo"></p></div>
-    <div class="card"><h2 class="h3">About</h2><p class="small">${APP_NAME} · version ${APP_VERSION}<br>Works offline. No accounts, no tracking. When you add a book from the internet, only its text and its translation are stored on this device.</p><button class="btn ghost" data-act="checkUpdate">Check for a new version</button></div></section>`);
+    <div class="card" id="set-about"><h2 class="h3">About</h2><p class="small">${APP_NAME} · version ${APP_VERSION}<br>Works offline. No accounts, no tracking. When you add a book from the internet, only its text and its translation are stored on this device.</p><button class="btn ghost" data-act="checkUpdate">Check for a new version</button></div></section>`);
   $('#impfile').addEventListener('change', importData);
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const el = $('#storeInfo'); if (el) el.textContent = `Storage used by this app: about ${(e.usage / 1024).toFixed(0)} KB.`; }).catch(() => { });
 }
-ACT.testVoice = () => speak('Hola, me llamo Emilia. Esta es mi casa.');
+ACT.testVoice = () => speak(S.lang === 'en' ? 'Hello, my name is Emilia. This is my house.' : 'Hola, me llamo Emilia. Esta es mi casa.');
 ACT.checkUpdate = async () => { toast('Checking…'); await checkVersion(); if ($('#updateBanner').hidden) toast('You have the latest version.'); };
 ACT.exportData = () => {
   const blob = new Blob([JSON.stringify({ app: APP_NAME, version: APP_VERSION, exported: new Date().toISOString(), settings: S, state: ST }, null, 2)], { type: 'application/json' });

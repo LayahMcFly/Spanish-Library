@@ -52,8 +52,10 @@ const Reader = (() => {
     return w.learned ? 'hl-learned' : w.saved ? 'hl-saved' : '';   // looking a word up does not highlight it
   }
   function sentHTML(s) {
-    /* an imported sentence that the translator has not reached yet shows its original language */
-    const text = s.es || s.en || '';
+    /* the big line is the language chosen in Settings; the other one waits underneath */
+    const enFirst = S.lang === 'en';
+    const text = (enFirst ? (s.en || s.es) : (s.es || s.en)) || '';
+    const under = enFirst ? (s.es || '') : (s.en || '');
     let html = '', last = 0;
     for (const m of text.matchAll(WORD_RE)) {
       html += esc(text.slice(last, m.index));
@@ -63,7 +65,7 @@ const Reader = (() => {
     }
     html += esc(text.slice(last));
     const showEn = S.mode === 'beginner' || (S.mode === 'learning' && R.revealed.has(s.id));
-    return `<div class="sent${R.sel === s.id ? ' sel' : ''}${s.es ? '' : ' untr'}" data-id="${s.id}"><span class="es">${html}</span><button class="sbtn" aria-label="Show sentence help" title="Sentence help">✦</button><div class="en${showEn ? ' show' : ''}">${esc(s.en || '')}</div></div>`;
+    return `<div class="sent${R.sel === s.id ? ' sel' : ''}${(enFirst ? s.en : s.es) ? '' : ' untr'}" data-id="${s.id}"><span class="es">${html}</span><button class="sbtn" aria-label="Show sentence help" title="Sentence help">✦</button><div class="en${showEn ? ' show' : ''}">${esc(under)}</div></div>`;
   }
   function keyWords(page) {
     const seen = new Map();
@@ -163,12 +165,15 @@ const Reader = (() => {
   }
   function sentenceSheet(s, showBreak) {
     const reveal = S.assist || R.revealed.has(s.id) || S.mode === 'beginner';
+    const enFirst = S.lang === 'en';
+    const big = (enFirst ? (s.en || s.es) : (s.es || s.en)) || '';
+    const other = enFirst ? (s.es || '') : (s.en || '');
     const gt = (typeof Tutor !== 'undefined' ? Tutor.topicsFor(s.es) : []);
     const bd = breakdown(s.es);
     openSheet(`<div class="shead"><span class="label">Sentence</span><button class="x" data-act="closeSheet" aria-label="Close">✕</button></div>
-      <p class="sbig">${esc(s.es)}</p>
+      <p class="sbig">${esc(big)}</p>
       <div class="row wrap"><button class="btn gold" data-act="speakSent">🔊 Listen</button><button class="btn ghost" data-act="speakSlow">🐢 Slowly</button><button class="btn ghost" data-act="tutorSent">✦ Ask the tutor</button></div>
-      ${reveal ? `<div class="enbox"><span class="label">English</span><p>${esc(s.en)}</p></div>` : `<button class="btn primary wide" data-act="revealSent">Show English translation</button>`}
+      ${reveal ? `<div class="enbox"><span class="label">${enFirst ? 'Español' : 'English'}</span><p>${esc(other)}</p></div>` : `<button class="btn primary wide" data-act="revealSent">Show ${enFirst ? 'Spanish' : 'English'} translation</button>`}
       ${reveal && s.note ? `<div class="note"><span class="label">About this sentence</span><p>${esc(s.note)}</p></div>` : ''}
       ${gt.length && reveal ? `<div class="note"><span class="label">Grammar to notice</span>${gt.map(t => `<p><b>${esc(t.title)}.</b> ${esc(t.short)}</p>`).join('')}</div>` : ''}
       ${reveal ? `<details class="simple" ${showBreak ? 'open' : ''}><summary>Simple explanation: word by word</summary><div class="bd">${bd.map(x => `<div class="bdrow${x.phrase ? ' ph' : ''}"><b>${esc(x.text)}</b><span>${esc(x.gloss)}${x.lemma ? ` <em>(from ${esc(x.lemma)})</em>` : ''}</span></div>`).join('')}</div></details>` : ''}`, 'passive');
@@ -265,8 +270,8 @@ const Reader = (() => {
     else { ST.bookmarks.unshift({ book: R.book, ch: R.ch, page: R.page, ts: Date.now() }); toast('Page bookmarked'); sfx('star'); rb.classList.add('on'); rb.classList.add('pop'); setTimeout(() => rb.classList.remove('pop'), 600); }
     rb.setAttribute('aria-pressed', i < 0); save();
   };
-  ACT.speakSent = () => speak(Reader.curSent.es);
-  ACT.speakSlow = () => speak(Reader.curSent.es, true);
+  ACT.speakSent = () => speak(Reader.curSent[S.lang] || Reader.curSent.es);
+  ACT.speakSlow = () => speak(Reader.curSent[S.lang] || Reader.curSent.es, true);
   ACT.revealSent = () => { const s = Reader.curSent; R.revealed.add(s.id); const en = $(`.sent[data-id="${s.id}"] .en`); S.mode === 'learning' && en && en.classList.add('show'); sentenceSheet(s); };
   ACT.speakWord = () => speak(R.ctxWord.lw);
   ACT.wholeSent = () => selectSentence(R.ctxWord.s.id);

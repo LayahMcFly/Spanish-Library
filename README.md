@@ -85,6 +85,12 @@ The bottom of the library page has a search box that brings a free book in from 
 
 The feature needs a connection only while searching, downloading and translating. Nothing is uploaded: the app sends sentences to the translator, and nothing else.
 
+## Settings (v1.11.0)
+
+Settings is split into seven short sections — Reading, Language, Sound, Library, Learning level, Your data, About — each a titled card, with a row of shortcuts at the top that scrolls straight to one.
+
+The **Language** section has one choice: *Language you read in* (Español or English). The big line in the reader is that language and the other one waits underneath; the 🔊 buttons and the Test-the-voice button read the line you picked. Books brought in from the internet still fill both sides as they translate, so switching later costs nothing. Word help, the dictionary, the tutor and the quizzes explain Spanish either way.
+
 ## Known limits
 
 - Chapters are short: about 100 to 300 words for most books, not 800 to 1500.

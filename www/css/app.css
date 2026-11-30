@@ -264,6 +264,10 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 .score{display:flex;justify-content:center;align-items:baseline;gap:8px;margin:8px 0}.score b{font-family:var(--f-head);font-size:4rem;color:var(--burg);line-height:1}.score span{font-size:1.4rem;color:var(--ink2)}.score em{font-style:normal;font-weight:700;background:var(--lav);color:var(--burg);border-radius:99px;padding:3px 12px}
 .grid2{display:grid;gap:12px;grid-template-columns:1fr}
 .shead2{text-align:center;padding:10px 0 2px}.shead2 h1{margin:0}
+/* settings: a row of shortcuts, one card per section */
+.jump{display:flex;gap:8px;overflow-x:auto;padding:8px 2px 4px;margin:2px 0 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.jump::-webkit-scrollbar{display:none}.jump .chip{flex:0 0 auto}
+.settings .card{scroll-margin-top:10px}
 .picklist{display:grid;gap:6px;max-height:260px;overflow:auto;margin-top:8px}.pick{font-family:var(--f-es);text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:.98rem;min-height:44px}.pick:hover{border-color:var(--gold)}
 .tense{margin:10px 0}.tense table{width:100%;border-collapse:collapse;font-family:var(--f-es)}.tense th{text-align:left;font-family:var(--f-ui);font-weight:400;color:var(--ink2);padding:5px 8px;width:46%;font-size:.9rem}.tense td{padding:5px 8px;font-weight:600}.tense tr:nth-child(odd){background:rgba(221,211,236,.28)}
 .gtopic{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:10px 0}.gtopic summary{font-weight:700;color:var(--burg);padding:12px 0;min-height:44px;list-style:none}.gtopic summary::after{content:'+';float:right;color:var(--gold-d);font-size:1.3rem}.gtopic[open] summary::after{content:'−'}

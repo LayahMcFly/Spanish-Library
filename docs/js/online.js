@@ -12,6 +12,8 @@ const Online = (() => {
   const BATCH = 400;                       // sentences translated per run, so one import stays short
   const LANGS = [['all', 'Cualquier idioma'], ['spa', 'Español'], ['eng', 'Inglés']];
   const busy = { running: false };
+  let seq = 0;                             // only the newest search may write its results
+  let shown = null;                        // the text this sheet last put in the search box
 
   const st = {
     q: '', lang: 'all', results: null, loading: false, err: '', pair: null,
@@ -95,7 +97,14 @@ const Online = (() => {
   }
   async function search(q, lang) {
     st.q = q; st.lang = lang; st.err = ''; st.results = null; st.pair = null;
-    if (!clean(q)) { st.results = []; render(); return; }
+    /* an empty box is not a failed search: hand back the start of the sheet, ideas and all */
+    if (!clean(q)) {
+      st.q = ''; st.loading = false; st.jump = false; render();
+      const box = document.getElementById('aoSearch');
+      if (box) box.focus();
+      return;
+    }
+    const my = ++seq;
     st.loading = true; render();
     try {
       const text = clean(q);
@@ -108,6 +117,7 @@ const Online = (() => {
         fielded = !!(pair && query !== text);
         if (docs.length) break;
       }
+      if (my !== seq) return;              // someone searched again while this was loading
       /* only say "title by author" when that reading actually found the book */
       st.pair = fielded && docs.length ? pair : null;
       const seen = new Set();
@@ -127,6 +137,7 @@ const Online = (() => {
         .slice(0, 20);
       if (!st.results.length) st.err = 'No free, downloadable book came back for that. Try another word or another language.';
     } catch (e) {
+      if (my !== seq) return;
       st.err = navigator.onLine === false
         ? 'You are offline. Connect to the internet to search for books; after that they stay on your shelf.'
         : 'The catalogue could not be reached. Try again in a moment.';
@@ -519,7 +530,9 @@ const Online = (() => {
   /* ── the sheet ── */
   function sheetOpen() {
     const w = document.getElementById('sheetWrap');
-    return w && !w.hidden && w.classList.contains('open');
+    /* the panel is really there as soon as hidden is cleared; its "open" class only arrives a
+       frame later for the slide-in, and waiting for it drew a freshly opened sheet blank */
+    return !!w && !w.hidden;
   }
   function renderJob() {
     const j = st.job;
@@ -558,11 +571,16 @@ const Online = (() => {
       return;
     }
     const searched = st.results !== null;
+    /* a re-render must not eat what is being typed, or close the phone keyboard */
+    const before = document.getElementById('aoSearch');
+    const typed = before ? before.value : null;
+    const hadFocus = !!before && document.activeElement === before;
+    const caret = hadFocus && before.selectionStart != null ? before.selectionStart : null;
     const html = `<div class="shead"><span class="label">De internet</span><button class="x" data-act="closeSheet" aria-label="Cerrar">✕</button></div>
       ${searched ? '' : `<h2 class="h3">Add a free book from the internet</h2>
-      <p class="small">Free, legal, public-domain books from Open Library and the Internet Archive. English books are translated into Spanish sentence by sentence; books already in Spanish get an English line so you can still check yourself.</p>`}
+      <p class="small">Free, legal, public-domain books from Open Library and the Internet Archive. English books are translated into Spanish sentence by sentence; books already in Spanish get an English line so you can still check yourself. You can add the author to narrow it down: «Alicia por Lewis Carroll».</p>`}
       <form class="ao-form" id="aoForm">
-        <input class="field" id="aoSearch" type="search" value="${esc(st.q)}" placeholder="Buscar: cuentos, «Alicia por Carroll»…" aria-label="Search free books" autocomplete="off">
+        <input class="field" id="aoSearch" type="search" value="${esc(st.q)}" placeholder="Buscar un libro…" aria-label="Search free books" autocomplete="off">
         <button class="btn primary" type="submit">Buscar</button>
       </form>
       <div class="chips">${LANGS.map(([v, l]) => `<button class="chip${st.lang === v ? ' on' : ''}" data-act="aoLang" data-v="${v}">${l}</button>`).join('')}</div>
@@ -577,6 +595,12 @@ const Online = (() => {
       ${st.results && !st.results.length && !st.err ? '<p class="small">Escribe un título, un autor o una palabra para empezar.</p>' : ''}`;
     const sheet = document.getElementById('sheet');
     sheet.innerHTML = html;
+    const box = document.getElementById('aoSearch');
+    if (box) {
+      if (typed !== null && typed !== shown) box.value = typed;   // keep the half-typed query
+      shown = box.value;
+      if (hadFocus) { box.focus(); if (caret != null) { try { box.setSelectionRange(caret, caret); } catch (e) { /* some inputs refuse */ } } }
+    }
     const f = document.getElementById('aoForm');
     if (f) f.addEventListener('submit', e => {
       e.preventDefault();
