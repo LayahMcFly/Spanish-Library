@@ -372,7 +372,7 @@ const Shelf3D = (() => {
       else if (t >= 1) mesh.quaternion.copy(qOut);
       else mesh.quaternion.slerpQuaternions(qId, qOut, t);
     }
-    let out = null, down = null, mode = null, moved = 0, hoverId = null, loopOn = false, stopped = false;
+    let out = null, down = null, start = null, pending = null, mode = null, moved = 0, hoverId = null, loopOn = false, stopped = false;
     const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
     function pick(e) {
       const r = renderer.domElement.getBoundingClientRect();
@@ -470,19 +470,21 @@ const Shelf3D = (() => {
       if (fingers.size >= 2) {
         /* a second finger turns what was a book slide or an orbit into a pinch */
         if (out) { const b = out; const back = b.userData.pull > 0.5 ? 1 : 0; sendTo(b, back); if (!back) out = null; }
-        down = null; mode = null; reshelved = false; stepping = false;
+        down = null; mode = null; reshelved = false; stepping = false; pending = null;
         el.classList.remove('grabbing');
         pinch = { d: spread(), r: view.radius };
         return;
       }
       down = { x: e.clientX, y: e.clientY };
-      moved = 0; reshelved = false; stepping = false;
+      start = { x: e.clientX, y: e.clientY };
+      moved = 0; reshelved = false; stepping = false; pending = null;
       el.classList.add('grabbing');
       const hit = pick(e);
       if (hit) {
-        mode = 'book';
-        if (out && out !== hit) sendTo(out, 0);
-        out = hit;
+        /* a finger on a book may still be a look-around drag: the first few pixels decide which,
+           so brushing past a book while turning the case never disturbs it */
+        mode = 'decide';
+        pending = hit;
         el.classList.add('over-book');
       } else {
         mode = 'orbit';
@@ -502,9 +504,23 @@ const Shelf3D = (() => {
         if (id !== hoverId) { hoverId = id; el.classList.toggle('over-book', !!id); }
         return;
       }
-      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      let dx = e.clientX - down.x, dy = e.clientY - down.y;
       down.x = e.clientX; down.y = e.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
+      if (mode === 'decide' && pending) {
+        const tx = e.clientX - start.x, ty = e.clientY - start.y;
+        if (Math.abs(tx) + Math.abs(ty) < 9) return;
+        const held = pending.userData.target > 0.5;             // already off the shelf: any drag moves it
+        if (held || (ty > 0 && ty > Math.abs(tx) * 1.2)) {
+          mode = 'book';
+          if (out && out !== pending) sendTo(out, 0);
+          out = pending;
+        } else {
+          mode = 'orbit';                                        // looking around, not holding the book
+        }
+        dx = tx; dy = ty;                                        // carry the movement that decided it
+        pending = null;
+      }
       if (mode === 'orbit') {
         if (zoomed()) {
           /* close in on a shelf a drag slides along it instead of swinging the case around */
@@ -518,11 +534,11 @@ const Shelf3D = (() => {
         return;
       }
       if (mode === 'book' && out) {
-        /* dragged from a close-up, the case steps back while the book slides out, since an out book
-           always sits in front of the lens */
-        if (zoomed() && !stepping) { stepping = true; animateView(view.fitR, HOME.x, HOME.y); }
         /* every move adds to the pull already shown, so a slow drag still slides the book out */
         const t = clamp(out.userData.pull + (dy + Math.abs(dx) * 0.5) / 190, 0, 1);
+        /* dragged from a close-up, the case steps back only once the book is really coming out,
+           so a nudge that is going nowhere never changes the zoom */
+        if (zoomed() && !stepping && t > 0.45) { stepping = true; animateView(view.fitR, HOME.x, HOME.y); }
         out.userData.pull = out.userData.target = t;
         setPull(out, t);
         draw();
@@ -533,29 +549,29 @@ const Shelf3D = (() => {
       if (fingers.size < 2) pinch = null;
       if (!down) return;
       const travelled = moved, book = out, wasOrbit = mode === 'orbit', tucked = reshelved;
-      down = null; mode = null; reshelved = false; stepping = false;
+      const deciding = mode === 'decide', tapped = pending;
+      down = null; mode = null; reshelved = false; stepping = false; pending = null;
       el.classList.remove('grabbing');
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (deciding) {
+        /* a tap: it only opens a book that is already out; nothing comes off the shelf this way */
+        if (tapped && tapped.userData.target > 0.5 && typeof open === 'function') open(tapped.userData.bookId);
+        return;
+      }
       if (!book) {
         if (wasOrbit && travelled < 8 && !tucked) zoomToShelf(e);
         return;
       }
-      if (travelled < 8) {
-        /* a tap only opens a book that is already out; books come off the shelf by being dragged */
-        if (book.userData.target > 0.5) { if (typeof open === 'function') open(book.userData.bookId); }
-        else { book.userData.pull = book.userData.target = 0; setPull(book, 0); out = null; draw(); }
-      } else {
-        const stay = !wasOrbit && book.userData.pull > 0.42;
-        sendTo(book, stay ? 1 : 0);
-        if (!stay) out = null;
-      }
+      const stay = !wasOrbit && book.userData.pull > 0.42;
+      sendTo(book, stay ? 1 : 0);
+      if (!stay) out = null;
     }
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', e => {
       fingers.delete(e.pointerId);
       if (fingers.size < 2) pinch = null;
       if (!down) return;
-      down = null; mode = null;
+      down = null; mode = null; pending = null;
       el.classList.remove('grabbing');
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       if (out) { const stay = out.userData.pull > 0.42; sendTo(out, stay ? 1 : 0); if (!stay) out = null; }
