@@ -1,6 +1,6 @@
 'use strict';
 /* ───────────────────────── core: helpers, storage, settings, router ───────────────────────── */
-const APP_VERSION = '1.12.1';
+const APP_VERSION = '1.13.0';
 const APP_NAME = 'Biblioteca de las Rosas';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -191,7 +191,16 @@ ACT.closeErr = () => { $('#errBox').hidden = true; };
 ACT.closeSheet = () => closeSheet();
 
 /* ── sound (synthesized, no files) ── */
-let actx = null;
+let actx = null, noiseBuf = null;
+/* one second of quiet noise, reused for everything that should sound like paper or a breath */
+function noiseBuffer(ctx) {
+  if (noiseBuf && noiseBuf.sampleRate === ctx.sampleRate) return noiseBuf;
+  const n = Math.floor(ctx.sampleRate * 0.4);
+  noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
 function sfx(name) {
   if (!S.sound) return;
   try {
@@ -204,8 +213,38 @@ function sfx(name) {
       g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + d);
       o.start(t0 + at); o.stop(t0 + at + d + 0.02);
     };
+    /* a breath of filtered noise: paper turning, a book sliding out */
+    const hiss = (dur, f0, f1, v, at = 0) => {
+      const src = actx.createBufferSource(); src.buffer = noiseBuffer(actx);
+      const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7;
+      f.frequency.setValueAtTime(f0, t0 + at);
+      f.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur);
+      const g = actx.createGain();
+      src.connect(f); f.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(v, t0 + at + dur * 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      src.start(t0 + at, 0.01); src.stop(t0 + at + dur + 0.02);
+    };
+    /* a low thump: the weight of a book being lifted or set down */
+    const thump = (f0, f1, dur, v, at = 0) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f0, t0 + at);
+      o.frequency.exponentialRampToValueAtTime(f1, t0 + at + dur * 0.7);
+      o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(v, t0 + at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + dur);
+      o.start(t0 + at); o.stop(t0 + at + dur + 0.02);
+    };
     if (name === 'tap') note(660, 0.07, 'sine', 0.025);
-    else if (name === 'page') { note(300, 0.12, 'triangle', 0.03); note(220, 0.14, 'triangle', 0.02, 0.05); }
+    /* lifting a book off the shelf */
+    else if (name === 'pickup') { thump(210, 105, 0.16, 0.05); hiss(0.15, 900, 2400, 0.035, 0.01); }
+    /* sliding it back in */
+    else if (name === 'drop') { thump(150, 62, 0.22, 0.06); hiss(0.14, 1600, 520, 0.03, 0.03); }
+    /* a page turning: two short breaths, the paper lifting and falling */
+    else if (name === 'page') { hiss(0.17, 1100, 3200, 0.05); hiss(0.25, 700, 1700, 0.032, 0.06); }
     else if (name === 'ok') { note(660, 0.15, 'sine', 0.05); note(880, 0.25, 'sine', 0.05, 0.1); }
     else if (name === 'bad') { note(260, 0.22, 'triangle', 0.05); }
     else if (name === 'star') { note(1046, 0.2, 'sine', 0.04); note(1318, 0.3, 'sine', 0.04, 0.1); }

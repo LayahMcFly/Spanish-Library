@@ -281,7 +281,7 @@ const Reader = (() => {
   }
   ACT.nextPage = () => turn(1);
   ACT.prevPage = () => turn(-1);
-  ACT.nextChapter = () => { const b = bookById(R.book); R.dir = 'next'; go(`/read/${b.id}/${R.ch + 1}/0`); };
+  ACT.nextChapter = () => { const b = bookById(R.book); R.dir = 'next'; sfx('page'); go(`/read/${b.id}/${R.ch + 1}/0`); };
   ACT.revealPage = () => { const b = bookById(R.book); pagesOf(b, R.ch)[R.page].forEach(p => p.forEach(s => { R.revealed.add(s.id); markHelped(s); })); $$('.sent .en').forEach(x => x.classList.add('show')); };
   ACT.skipQuiz = async () => {
     if (await confirmBox('Skip the quiz for now? You can still take it later from the chapter list.', 'Skip it', 'Not yet')) {

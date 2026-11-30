@@ -733,6 +733,7 @@ const Shelf3D = (() => {
       else mesh.quaternion.slerpQuaternions(qId, qOut, t);
     }
     let out = null, down = null, start = null, pending = null, mode = null, moved = 0, hoverId = null, loopOn = false, stopped = false;
+    let heldBook = false;                                    // a book came off the shelf in this gesture
     const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
     function pick(e) {
       const r = renderer.domElement.getBoundingClientRect();
@@ -873,6 +874,8 @@ const Shelf3D = (() => {
         const held = pending.userData.target > 0.5;             // already off the shelf: any drag moves it
         if (held || (ty > 0 && ty > Math.abs(tx) * 1.2)) {
           mode = 'book';
+          heldBook = true;
+          if (!held) sfx('pickup');                            // only when it actually leaves the shelf
           if (out && out !== pending) sendTo(out, 0);
           out = pending;
         } else {
@@ -923,6 +926,8 @@ const Shelf3D = (() => {
         return;
       }
       const stay = !wasOrbit && book.userData.pull > 0.42;
+      if (!stay && heldBook) sfx('drop');                     // let go: it slides back in
+      heldBook = false;
       sendTo(book, stay ? 1 : 0);
       if (!stay) out = null;
     }
@@ -934,7 +939,12 @@ const Shelf3D = (() => {
       down = null; mode = null; pending = null;
       el.classList.remove('grabbing');
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      if (out) { const stay = out.userData.pull > 0.42; sendTo(out, stay ? 1 : 0); if (!stay) out = null; }
+      if (out) {
+        const stay = out.userData.pull > 0.42;
+        if (!stay && heldBook) sfx('drop');
+        heldBook = false;
+        sendTo(out, stay ? 1 : 0); if (!stay) out = null;
+      }
     });
     el.addEventListener('pointerleave', () => { if (!down && !pinch) { hoverId = null; el.classList.remove('over-book'); } });
     el.addEventListener('wheel', e => {
