@@ -84,11 +84,11 @@ function renderLibrary() {
     ${main}
     <section class="ao-add"><div class="ao-add-head"><span class="label">De internet</span><h2 class="h3">Add a free book in Spanish</h2>
       <p class="small">Search free, legal, public-domain books and comics. An English book is translated into Spanish sentence by sentence; a Spanish one gets an English line. Either way it stays on your shelf and reads offline.</p></div>
-      <form class="ao-form" id="libonline"><input class="field" id="libonlineq" type="search" placeholder="Buscar un libro…" aria-label="Search free books online" autocomplete="off"><button class="btn gold" type="submit">Buscar libros</button></form>
-      <p class="small muted">Write a title, and the author too if you want to be precise: «Alicia por Lewis Carroll». Texts come from Open Library and the Internet Archive. Translation uses the free MyMemory service.</p></section>
+      <form class="ao-form" id="libonline"><input class="field" id="libonlineq" type="search" placeholder="Título del libro…" aria-label="Book name" autocomplete="off"><input class="field" id="libonlinea" type="search" placeholder="Autor o creador…" aria-label="Creator name" autocomplete="off"><button class="btn gold" type="submit">Buscar libros</button></form>
+      <p class="small muted">Book name in the first box, its creator in the second — either one on its own works too. Texts come from Open Library and the Internet Archive. Translation uses the free MyMemory service.</p></section>
     </section>`);
   const qi = $('#libq'); if (qi) qi.addEventListener('input', () => { Lib.q = qi.value; const p = qi.selectionStart; renderLibrary(); const n = $('#libq'); n.focus(); n.setSelectionRange(p, p); });
-  const lo = $('#libonline'); if (lo) lo.addEventListener('submit', e => { e.preventDefault(); const q = $('#libonlineq'); Online.open(q ? q.value : ''); });
+  const lo = $('#libonline'); if (lo) lo.addEventListener('submit', e => { e.preventDefault(); const q = $('#libonlineq'), a = $('#libonlinea'); Online.open(q ? q.value : '', a ? a.value : ''); });
   if (use3d) {
     const host = $('.shelf3d');
     if (host) Shelf3D.mount(host, books, id => go('/book/' + id)).catch(() => {

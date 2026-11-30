@@ -13,10 +13,10 @@ const Online = (() => {
   const LANGS = [['all', 'Cualquier idioma'], ['spa', 'Español'], ['eng', 'Inglés']];
   const busy = { running: false };
   let seq = 0;                             // only the newest search may write its results
-  let shown = null;                        // the text this sheet last put in the search box
+  let shownT = null, shownA = null;        // the text this sheet last put in each search box
 
   const st = {
-    q: '', lang: 'all', results: null, loading: false, err: '', pair: null,
+    title: '', author: '', lang: 'all', results: null, loading: false, err: '', pair: null,
     job: null            // { title, author, step, pct, msg, book, total, done, quota, cancelled, error }
   };
 
@@ -95,31 +95,35 @@ const Online = (() => {
     const j = await r.json();
     return j.docs || [];
   }
-  async function search(q, lang) {
-    st.q = q; st.lang = lang; st.err = ''; st.results = null; st.pair = null;
-    /* an empty box is not a failed search: hand back the start of the sheet, ideas and all */
-    if (!clean(q)) {
-      st.q = ''; st.loading = false; st.jump = false; render();
-      const box = document.getElementById('aoSearch');
+  async function search(title, author, lang) {
+    let t = clean(title || ''), a = clean(author || '');
+    /* the one-box habit still works: "Alicia por Lewis Carroll" is read as a title and its author */
+    if (!a) { const pair = splitBy(t); if (pair) { t = pair.title; a = pair.author; } }
+    st.title = t; st.author = a; st.lang = lang; st.err = ''; st.results = null; st.pair = null;
+    /* empty boxes are not a failed search: hand back the start of the sheet, ideas and all */
+    if (!t && !a) {
+      st.loading = false; st.jump = false; render();
+      const box = document.getElementById('aoTitle');
       if (box) box.focus();
       return;
     }
     const my = ++seq;
     st.loading = true; render();
     try {
-      const text = clean(q);
-      const pair = splitBy(text);
       const field = s => s.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim();
-      const queries = pair ? [`title:("${field(pair.title)}") author:("${field(pair.author)}")`, text] : [text];
+      const loose = [t, a].filter(Boolean).join(' ');
+      /* both boxes filled: ask for that title by that author. Only an author: ask by author. */
+      const tight = t && a ? `title:("${field(t)}") author:("${field(a)}")` : (!t && a ? `author:("${field(a)}")` : '');
+      const queries = tight ? [tight, loose] : [t || loose];
       let docs = [], fielded = false;
       for (const query of queries) {
         docs = await catalogue(query, lang);
-        fielded = !!(pair && query !== text);
+        fielded = !!(tight && query === tight);
         if (docs.length) break;
       }
       if (my !== seq) return;              // someone searched again while this was loading
-      /* only say "title by author" when that reading actually found the book */
-      st.pair = fielded && docs.length ? pair : null;
+      /* only say "«title» de author" when that pairing actually found the book */
+      st.pair = fielded && docs.length ? { title: t, author: a } : null;
       const seen = new Set();
       st.results = docs
         .filter(d => d && (d.ebook_access === 'public' || d.public_scan_b) && d.ia && d.ia.length)
@@ -572,22 +576,24 @@ const Online = (() => {
     }
     const searched = st.results !== null;
     /* a re-render must not eat what is being typed, or close the phone keyboard */
-    const before = document.getElementById('aoSearch');
-    const typed = before ? before.value : null;
-    const hadFocus = !!before && document.activeElement === before;
-    const caret = hadFocus && before.selectionStart != null ? before.selectionStart : null;
+    const beforeT = document.getElementById('aoTitle'), beforeA = document.getElementById('aoAuthor');
+    const typedT = beforeT ? beforeT.value : null, typedA = beforeA ? beforeA.value : null;
+    const focusedId = document.activeElement ? document.activeElement.id : '';
+    const hadFocus = focusedId === 'aoTitle' || focusedId === 'aoAuthor';
+    const caret = hadFocus && document.activeElement.selectionStart != null ? document.activeElement.selectionStart : null;
     const html = `<div class="shead"><span class="label">De internet</span><button class="x" data-act="closeSheet" aria-label="Cerrar">✕</button></div>
       ${searched ? '' : `<h2 class="h3">Add a free book from the internet</h2>
       <p class="small">Free, legal, public-domain books from Open Library and the Internet Archive. English books are translated into Spanish sentence by sentence; books already in Spanish get an English line so you can still check yourself. You can add the author to narrow it down: «Alicia por Lewis Carroll».</p>`}
       <form class="ao-form" id="aoForm">
-        <input class="field" id="aoSearch" type="search" value="${esc(st.q)}" placeholder="Buscar un libro…" aria-label="Search free books" autocomplete="off">
+        <input class="field" id="aoTitle" type="search" value="${esc(st.title)}" placeholder="Título del libro…" aria-label="Book name" autocomplete="off">
+        <input class="field" id="aoAuthor" type="search" value="${esc(st.author)}" placeholder="Autor o creador…" aria-label="Creator name" autocomplete="off">
         <button class="btn primary" type="submit">Buscar</button>
       </form>
       <div class="chips">${LANGS.map(([v, l]) => `<button class="chip${st.lang === v ? ' on' : ''}" data-act="aoLang" data-v="${v}">${l}</button>`).join('')}</div>
       ${st.loading ? '<p class="small">Buscando en el catálogo…</p>' : ''}
       ${st.results === null ? `<div class="chips"><button class="chip alt" data-act="aoTry" data-q="cuentos">cuentos</button><button class="chip alt" data-act="aoTry" data-q="fábulas">fábulas</button><button class="chip alt" data-act="aoTry" data-q="aventuras">aventuras</button><button class="chip alt" data-act="aoTry" data-q="poesía">poesía</button><button class="chip alt" data-act="aoTry" data-q="misterio">misterio</button></div>` : ''}
       ${st.err ? `<p class="note">${esc(st.err)}</p>` : ''}
-      ${st.results && st.results.length && st.pair ? `<p class="small">Buscando «${esc(st.pair.title)}» de ${esc(st.pair.author)}.</p>` : ''}
+      ${st.results && st.results.length && st.pair ? `<p class="small">${st.pair.title ? `Buscando «${esc(st.pair.title)}» de ${esc(st.pair.author)}.` : `Libros de ${esc(st.pair.author)}.`}</p>` : ''}
       ${st.results && st.results.length ? `<div class="ao-list">${st.results.map((d, i) => `<div class="ao-row">
           <div class="ao-t"><b>${esc(d.title)}</b><small>${esc(d.author || 'Anónimo')}${d.year ? ' · ' + d.year : ''}${d.pages ? ' · ' + d.pages + ' págs.' : ''}</small></div>
           <button class="btn gold sm" data-act="aoAdd" data-i="${i}">Añadir y traducir</button>
@@ -595,17 +601,18 @@ const Online = (() => {
       ${st.results && !st.results.length && !st.err ? '<p class="small">Escribe un título, un autor o una palabra para empezar.</p>' : ''}`;
     const sheet = document.getElementById('sheet');
     sheet.innerHTML = html;
-    const box = document.getElementById('aoSearch');
-    if (box) {
-      if (typed !== null && typed !== shown) box.value = typed;   // keep the half-typed query
-      shown = box.value;
-      if (hadFocus) { box.focus(); if (caret != null) { try { box.setSelectionRange(caret, caret); } catch (e) { /* some inputs refuse */ } } }
+    const tbox = document.getElementById('aoTitle'), abox = document.getElementById('aoAuthor');
+    if (tbox) { if (typedT !== null && typedT !== shownT) tbox.value = typedT; shownT = tbox.value; }
+    if (abox) { if (typedA !== null && typedA !== shownA) abox.value = typedA; shownA = abox.value; }
+    if (hadFocus) {
+      const back = document.getElementById(focusedId);
+      if (back) { back.focus(); if (caret != null) { try { back.setSelectionRange(caret, caret); } catch (e) { /* some inputs refuse */ } } }
     }
     const f = document.getElementById('aoForm');
     if (f) f.addEventListener('submit', e => {
       e.preventDefault();
-      const input = document.getElementById('aoSearch');
-      search(input ? input.value : '', st.lang);
+      const t = document.getElementById('aoTitle'), a = document.getElementById('aoAuthor');
+      search(t ? t.value : '', a ? a.value : '', st.lang);
     });
     /* a new list of results should be on screen at once, not below the search box */
     if (st.jump) {
@@ -615,12 +622,13 @@ const Online = (() => {
     }
   }
 
-  function open(q) {
+  function open(title, author) {
     st.job = null;
     st.err = '';
     openSheet('', 'tall');
-    if (q && clean(q)) search(q, st.lang);
-    else { st.q = ''; st.results = null; render(); }
+    const t = clean(title || ''), a = clean(author || '');
+    if (t || a) search(t, a, st.lang);
+    else { st.title = ''; st.author = ''; st.results = null; render(); }
   }
 
   return {
@@ -630,10 +638,10 @@ const Online = (() => {
 })();
 
 /* ── actions (the app has one delegated click handler) ── */
-ACT.aoOpen = () => Online.open('');
-ACT.aoBack = () => { Online.cancel(); Online.st.job = null; Online.st.results = null; Online.st.err = ''; Online.render(); };
-ACT.aoLang = el => { Online.st.lang = el.dataset.v; if (Online.st.q) Online.search(Online.st.q, el.dataset.v); else Online.render(); };
-ACT.aoTry = el => { Online.st.q = el.dataset.q; Online.search(el.dataset.q, Online.st.lang); };
+ACT.aoOpen = () => Online.open('', '');
+ACT.aoBack = () => { Online.cancel(); Online.st.job = null; Online.st.results = null; Online.st.err = ''; Online.st.title = ''; Online.st.author = ''; Online.render(); };
+ACT.aoLang = el => { Online.st.lang = el.dataset.v; if (Online.st.title || Online.st.author) Online.search(Online.st.title, Online.st.author, el.dataset.v); else Online.render(); };
+ACT.aoTry = el => { Online.st.title = el.dataset.q; Online.st.author = ''; Online.search(el.dataset.q, '', Online.st.lang); };
 ACT.aoAdd = el => Online.add(+el.dataset.i);
 ACT.aoStop = () => { Online.cancel(); toast('Parando después de la frase actual…'); };
 ACT.aoResume = el => Online.resume(el.dataset.b);
