@@ -1,6 +1,6 @@
 'use strict';
 /* ───────────────────────── core: helpers, storage, settings, router ───────────────────────── */
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.15.0';
 const APP_NAME = 'Biblioteca de las Rosas';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -325,6 +325,7 @@ window.addEventListener('hashchange', route);
 
 const TABS = [
   ['library', 'Library', 'M4 5h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v13h-6a3 3 0 0 0-2 1 3 3 0 0 0-2-1H4z'],
+  ['series', 'Series', 'M3 6h18v12H3zM10.4 9.8l4.4 2.6-4.4 2.6z'],
   ['notebook', 'Words', 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4'],
   ['tutor', 'Tutor', 'M12 3l2.5 5.5L20 9.3l-4 4 1 5.7-5-2.8L7 19l1-5.7-4-4 5.5-.8z'],
   ['progress', 'Progress', 'M4 20V10M10 20V4M16 20v-8M22 20H2'],

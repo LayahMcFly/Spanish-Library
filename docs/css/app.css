@@ -311,3 +311,5 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
   .sheet{border-radius:24px;margin-bottom:12px;border-bottom:1.5px solid var(--gold);max-height:52vh}
 }
 @media (max-width:420px){.bhero{flex-direction:column;align-items:flex-start}.bc{width:120px}.page{padding:26px 18px 20px}.sent{margin:2px -6px;padding:5px 6px}.match{gap:8px}.tab{padding:6px 8px;min-width:52px}}
+/* six tabs on the narrowest phones */
+@media (max-width:360px){#tabs{gap:0;padding:5px}.tab{min-width:0;padding:6px 5px;font-size:.64rem}}
