@@ -45,6 +45,12 @@ An offline Spanish reading library: tap a sentence for its translation, explanat
 
 After changing anything in `www/`, bump `APP_VERSION` in `www/js/core.js`, run `python3 tools/build.py`, and rebuild. Installed copies show a "new version available" banner when `version.json` changes (online hosting only; the APK gets updates by installing a new APK).
 
+Which number to bump (the footer shows `vMAJOR.MINOR.PATCH`):
+
+- **Tiny updates** (a fix, a copy change, a small style tweak) bump the third number: `1.5.0` → `1.5.1`.
+- **Bigger updates** (a new feature, a new screen, a redesign) bump the second number and reset the third: `1.5.1` → `1.6.0`.
+- When the second number reaches ten, bump the first number and reset the second to zero: `1.9.4` → `2.0.0`.
+
 ## The library (v1.1.0)
 
 12 books, A1 to C2: Book 1 "La familia del reino de las rosas" (12 chapters), plus 11 shorter books of 2 to 3 chapters each. Every chapter has a quiz with reading questions written by hand and vocabulary, sentence, matching, fill-in and writing questions generated from the chapter's own text.
