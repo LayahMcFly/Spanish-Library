@@ -44,7 +44,7 @@ function bookLabels(books, cls) {
 }
 /* the 3D bookcase: a canvas you drag, plus the same books as real links underneath */
 function shelf3dHTML(books) {
-  return `<div class="shelf3d" data-s3d><div class="s3d-stage loading" data-s3d-stage aria-hidden="true"></div><p class="s3d-hint">Drag to look around · tap a spine to take the book out · tap its cover to open it</p>${bookLabels(books, 's3d-labels')}</div>`;
+  return `<div class="shelf3d" data-s3d><div class="s3d-stage loading" data-s3d-stage aria-hidden="true"></div><p class="s3d-hint">Pinch or tap a shelf to read the spines · drag to look around · tap a spine to take the book out, tap its cover to open it</p>${bookLabels(books, 's3d-labels')}</div>`;
 }
 
 function renderLibrary() {

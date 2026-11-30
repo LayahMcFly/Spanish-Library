@@ -204,6 +204,14 @@ const Shelf3D = (() => {
     renderer.domElement.className = 's3d-gl';
     stage.innerHTML = '';
     stage.appendChild(renderer.domElement);
+    const zbtn = document.createElement('button');
+    zbtn.type = 'button';
+    zbtn.className = 's3d-zoomout';
+    zbtn.tabIndex = -1;                       // the stage is decorative; the book links below carry the titles
+
+    zbtn.textContent = 'Full shelf';
+    zbtn.addEventListener('click', () => animateView(view.fitR, HOME.x, HOME.y));
+    stage.appendChild(zbtn);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
@@ -307,8 +315,12 @@ const Shelf3D = (() => {
     }
     scene.add(booksGroup);
 
-    /* camera that fits the bookcase whatever the screen shape */
-    const view = { theta: 0.14, phi: 1.32, radius: 3.4 };
+    /* camera that fits the bookcase whatever the screen shape, and can lean in on a single shelf
+       so the printed spines can be read without taking every book out */
+    const HOME = { x: 0, y: 1.03 }, ZOOM_R = 0.85, MIN_R = 0.5, PAN_X = 0.62, PAN_Y = [0.26, 1.95];
+    const view = { theta: 0.14, phi: 1.32, radius: 3.4, fitR: 3.4, tx: HOME.x, ty: HOME.y };
+    const zoomed = () => view.radius < view.fitR * 0.92;
+    function markZoom() { stage.classList.toggle('zoomed', zoomed()); }
     function fit() {
       const w = stage.clientWidth || 600, h = stage.clientHeight || 480;
       renderer.setSize(w, h, false);
@@ -316,14 +328,18 @@ const Shelf3D = (() => {
       const t = Math.tan(camera.fov * Math.PI / 360);
       const rh = 2.10 / (2 * t);
       const rw = 1.68 / (2 * t * Math.max(camera.aspect, 0.4));
-      view.radius = Math.max(rh, rw) * 1.03;
+      view.fitR = Math.max(rh, rw) * 1.03;
+      view.radius = Math.min(view.radius, view.fitR);
       camera.updateProjectionMatrix();
       place();
+      markZoom();
     }
     function place() {
       const r = view.radius, sp = Math.sin(view.phi);
+      target.set(view.tx, view.ty, 0);
       camera.position.set(target.x + sp * Math.sin(view.theta) * r, target.y + Math.cos(view.phi) * r, target.z + sp * Math.cos(view.theta) * r);
       camera.lookAt(target);
+      camera.updateMatrixWorld();
     }
     const draw = () => renderer.render(scene, camera);
 
@@ -349,10 +365,68 @@ const Shelf3D = (() => {
       const hit = ray.intersectObjects(meshes, false)[0];
       return hit ? hit.object : null;
     }
+
+    /* leaning in: every gesture ends up here, so pinch, wheel and tapping a shelf all keep the
+       point under the fingers in place while the camera moves closer */
+    const zPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.10), zTmp = new THREE.Vector3();
+    let zam = null;
+    function worldUnder(e) {
+      const r = renderer.domElement.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ptr, camera);
+      return ray.ray.intersectPlane(zPlane, zTmp) ? zTmp.clone() : null;
+    }
+    function setView(r, x, y) {
+      view.radius = clamp(r, MIN_R, view.fitR);
+      view.tx = clamp(x, -PAN_X, PAN_X);
+      view.ty = clamp(y, PAN_Y[0], PAN_Y[1]);
+      place(); draw(); markZoom();
+    }
+    function animateView(r, x, y) {
+      const from = { r: view.radius, x: view.tx, y: view.ty };
+      const to = { r: clamp(r, MIN_R, view.fitR), x: clamp(x, -PAN_X, PAN_X), y: clamp(y, PAN_Y[0], PAN_Y[1]) };
+      const t0 = performance.now();
+      zam = () => {
+        const k = Math.min(1, (performance.now() - t0) / 420);
+        const e = k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k);
+        view.radius = from.r + (to.r - from.r) * e;
+        view.tx = from.x + (to.x - from.x) * e;
+        view.ty = from.y + (to.y - from.y) * e;
+        place(); draw(); markZoom();
+        if (k >= 1) zam = null;
+      };
+      if (!loopOn) { loopOn = true; requestAnimationFrame(tick); }
+    }
+    function zoomAt(e, r) {
+      /* a book in the hand would end up behind the lens, so it goes back first */
+      if (out) { const b = out; const back = b.userData.pull > 0.5 ? 1 : 0; sendTo(b, back); if (!back) out = null; }
+      const before = worldUnder(e);
+      view.radius = clamp(r, MIN_R, view.fitR);
+      place(); draw();
+      const after = worldUnder(e);
+      if (before && after) {
+        view.tx = clamp(view.tx + before.x - after.x, -PAN_X, PAN_X);
+        view.ty = clamp(view.ty + before.y - after.y, PAN_Y[0], PAN_Y[1]);
+      }
+      place(); draw(); markZoom();
+    }
+    /* tap the gap above or beside the books: lean in on that shelf, and tap again to step back */
+    function zoomToShelf(e) {
+      if (zoomed()) { animateView(view.fitR, HOME.x, HOME.y); return; }
+      const p = worldUnder(e);
+      let row = -1;
+      if (p) for (let s = 0; s < SHELVES.length - 1; s++) {
+        if (p.y > SHELVES[s] - 0.03 && p.y < SHELVES[s] + 0.32) row = s;
+      }
+      animateView(ZOOM_R, p && row >= 0 ? clamp(p.x, -0.4, 0.4) : HOME.x,
+        row >= 0 ? SHELVES[row] + BOOK_H / 2 - 0.01 : HOME.y);
+    }
     /* ease every book towards its target, then stop drawing until something moves again */
     function tick() {
       if (stopped) return;
       let busy = false;
+      if (zam) { zam(); busy = !!zam; }
       for (const m of meshes) {
         const u = m.userData;
         if (u.pull === u.target) continue;
@@ -369,23 +443,43 @@ const Shelf3D = (() => {
       if (!loopOn) { loopOn = true; requestAnimationFrame(tick); }
     }
     const el = renderer.domElement;
+    const fingers = new Map();
+    let pinch = null, reshelved = false;
+    const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const midway = () => { const [a, b] = [...fingers.values()]; return { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }; };
     el.addEventListener('pointerdown', e => {
-      down = { x: e.clientX, y: e.clientY };
-      moved = 0;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (fingers.size >= 2) {
+        /* a second finger turns what was a book slide or an orbit into a pinch */
+        if (out) { const b = out; const back = b.userData.pull > 0.5 ? 1 : 0; sendTo(b, back); if (!back) out = null; }
+        down = null; mode = null; reshelved = false;
+        el.classList.remove('grabbing');
+        pinch = { d: spread(), r: view.radius };
+        return;
+      }
+      down = { x: e.clientX, y: e.clientY };
+      moved = 0; reshelved = false;
       el.classList.add('grabbing');
       const hit = pick(e);
       if (hit) {
-        mode = 'book';
+        /* close up to a shelf a drag slides along it; a tap still takes the book out */
+        mode = zoomed() ? 'orbit' : 'book';
         if (out && out !== hit) sendTo(out, 0);
         out = hit;
         el.classList.add('over-book');
       } else {
         mode = 'orbit';
-        if (out) { const b = out; out = null; sendTo(b, 0); }
+        if (out) { const b = out; out = null; sendTo(b, 0); reshelved = true; }
       }
     });
     el.addEventListener('pointermove', e => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && fingers.size >= 2) {
+        const d = spread();
+        if (pinch.d > 12 && d > 12) zoomAt(midway(), pinch.r * pinch.d / d);
+        return;
+      }
       if (!down) {
         const hit = pick(e);
         const id = hit ? hit.userData.bookId : null;
@@ -396,6 +490,12 @@ const Shelf3D = (() => {
       down.x = e.clientX; down.y = e.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
       if (mode === 'orbit') {
+        if (zoomed()) {
+          /* close in on a shelf a drag slides along it instead of swinging the case around */
+          const k = (2 * view.radius * Math.tan(camera.fov * Math.PI / 360)) / (el.clientHeight || 500);
+          setView(view.radius, view.tx - dx * k, view.ty + dy * k);
+          return;
+        }
         view.theta = clamp(view.theta - dx * 0.006, -0.85, 0.85);
         view.phi = clamp(view.phi - dy * 0.004, 1.02, 1.56);
         place(); draw();
@@ -410,31 +510,49 @@ const Shelf3D = (() => {
       }
     });
     function end(e) {
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pinch = null;
       if (!down) return;
-      const travelled = moved, book = out;
-      down = null; mode = null;
+      const travelled = moved, book = out, wasOrbit = mode === 'orbit', tucked = reshelved;
+      down = null; mode = null; reshelved = false;
       el.classList.remove('grabbing');
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      if (!book) return;
+      if (!book) {
+        if (wasOrbit && travelled < 8 && !tucked) zoomToShelf(e);
+        return;
+      }
       if (travelled < 8) {
         /* a tap: take a shelved book out, or open one that is already out */
         if (book.userData.target > 0.5) { if (typeof open === 'function') open(book.userData.bookId); }
-        else sendTo(book, 1);
+        else {
+          /* taken from a close-up: step back so the book has room to come out and turn */
+          if (zoomed()) animateView(view.fitR, HOME.x, HOME.y);
+          sendTo(book, 1);
+        }
       } else {
-        const stay = book.userData.pull > 0.42;
+        const stay = !wasOrbit && book.userData.pull > 0.42;
         sendTo(book, stay ? 1 : 0);
         if (!stay) out = null;
       }
     }
     el.addEventListener('pointerup', end);
     el.addEventListener('pointercancel', e => {
+      fingers.delete(e.pointerId);
+      if (fingers.size < 2) pinch = null;
       if (!down) return;
       down = null; mode = null;
       el.classList.remove('grabbing');
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       if (out) { const stay = out.userData.pull > 0.42; sendTo(out, stay ? 1 : 0); if (!stay) out = null; }
     });
-    el.addEventListener('pointerleave', () => { if (!down) { hoverId = null; el.classList.remove('over-book'); } });
+    el.addEventListener('pointerleave', () => { if (!down && !pinch) { hoverId = null; el.classList.remove('over-book'); } });
+    el.addEventListener('wheel', e => {
+      /* the wheel only zooms once the case is close up (or for a trackpad pinch), so scrolling
+         the page with the pointer over the bookcase still moves the page */
+      if (!zoomed() && !e.ctrlKey) return;
+      e.preventDefault();
+      zoomAt(e, view.radius * Math.exp(e.deltaY * 0.0016));
+    }, { passive: false });
 
     const ro = new ResizeObserver(() => { if (document.body.contains(stage)) { fit(); draw(); } });
     ro.observe(stage);
