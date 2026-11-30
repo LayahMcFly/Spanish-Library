@@ -74,25 +74,85 @@ const Series = (() => {
     </g>`;
   }
 
-  /* who stands in each episode, and where (0–400 across the stage) */
-  const PLAN = [
-    [['isabella', 146, .72], ['alejandro', 252, .74]],
-    [['isabella', 134, .7], ['emilia', 272, .58]],
-    [['isabella', 108, .7], ['emilia', 206, .58], ['lucas', 302, .58]],
-    [['alejandro', 124, .74], ['emilia', 214, .58], ['lucas', 302, .58]],
-    [['alejandro', 92, .72], ['isabella', 168, .7], ['emilia', 246, .58], ['lucas', 324, .58]],
-    [['emilia', 146, .6], ['lucas', 262, .6]],
-    [['emilia', 136, .6], ['lucas', 256, .6]],
-    [['alejandro', 84, .72], ['isabella', 154, .7], ['emilia', 230, .58], ['lucas', 314, .58]],
-    [['alejandro', 136, .73], ['ricardo', 260, .74]],
-    [['alejandro', 128, .72], ['isabella', 218, .7], ['emilia', 300, .58]],
-    [['alejandro', 104, .72], ['ricardo', 196, .73], ['isabella', 290, .7]],
-    [['alejandro', 78, .72], ['isabella', 146, .7], ['emilia', 214, .58], ['lucas', 282, .58], ['ricardo', 346, .7]]
-  ];
-  const castHTML = c => `<svg class="epcast" viewBox="0 0 400 225" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${(PLAN[c] || PLAN[0]).map(([id, x, s], i) => actor(id, x, s, (i * 0.7).toFixed(1))).join('')}</svg>`;
+  /* ── shots ──
+     An episode is not one picture: each of these is a cut, at the sentence where the
+     story moves somewhere else or someone new walks in. bg indexes img/series/bg-1..12. */
+  const SHOTS = {
+    0: [
+      { at: 0, bg: 0, cast: [], place: 'El reino de las rosas' },
+      { at: 4, bg: 0, cast: [['isabella', 146, .72], ['alejandro', 252, .74]] },
+      { at: 9, bg: 1, cast: [['isabella', 168, .74]], place: 'La habitación de la reina' },
+      { at: 13, bg: 1, cast: [['isabella', 140, .72], ['alejandro', 262, .74]] },
+      { at: 17, bg: 0, cast: [['isabella', 146, .72], ['alejandro', 252, .74]], place: 'El reino de las rosas' }
+    ],
+    1: [
+      { at: 0, bg: 0, cast: [['isabella', 190, .72]], place: 'El castillo' },
+      { at: 6, bg: 4, cast: [['isabella', 190, .72]], place: 'El mercado del pueblo' },
+      { at: 12, bg: 2, cast: [['isabella', 190, .72]], place: 'El orfanato' },
+      { at: 17, bg: 3, cast: [['isabella', 120, .7], ['emilia', 232, .58], ['lucas', 312, .58]], place: 'Dentro del orfanato' }
+    ],
+    2: [
+      { at: 0, bg: 3, cast: [['isabella', 110, .7], ['emilia', 226, .58], ['lucas', 312, .58]], place: 'El orfanato' },
+      { at: 24, bg: 0, cast: [['isabella', 190, .72]], place: 'El castillo' }
+    ],
+    3: [
+      { at: 0, bg: 1, cast: [['alejandro', 190, .74]], place: 'El castillo' },
+      { at: 6, bg: 0, cast: [['alejandro', 140, .72], ['isabella', 258, .72]] },
+      { at: 9, bg: 2, cast: [['alejandro', 100, .72], ['isabella', 172, .7], ['emilia', 248, .58], ['lucas', 320, .58]], place: 'El orfanato' }
+    ],
+    4: [
+      { at: 0, bg: 3, cast: [['isabella', 110, .7], ['emilia', 226, .58], ['lucas', 312, .58]], place: 'El orfanato' },
+      { at: 17, bg: 11, cast: [['alejandro', 96, .72], ['isabella', 170, .7], ['emilia', 248, .58], ['lucas', 324, .58]], place: 'El jardín del orfanato' }
+    ],
+    5: [
+      { at: 0, bg: 8, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'El castillo' },
+      { at: 6, bg: 1, cast: [['isabella', 120, .72], ['emilia', 232, .58], ['lucas', 312, .58]], place: 'La habitación nueva' },
+      { at: 14, bg: 5, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'La gran sala' },
+      { at: 30, bg: 10, cast: [['alejandro', 90, .72], ['isabella', 160, .7], ['emilia', 236, .58], ['lucas', 314, .58]], place: 'La cena' }
+    ],
+    6: [
+      { at: 0, bg: 1, cast: [['emilia', 190, .62]], place: 'La habitación' },
+      { at: 5, bg: 5, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'El castillo' },
+      { at: 8, bg: 6, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'El jardín de la reina' },
+      { at: 13, bg: 11, cast: [['emilia', 140, .6], ['lucas', 258, .6]], place: 'El jardín secreto' }
+    ],
+    7: [
+      { at: 0, bg: 4, cast: [['alejandro', 130, .72], ['isabella', 230, .7]], place: 'El pueblo' },
+      { at: 11, bg: 7, cast: [['alejandro', 84, .72], ['isabella', 152, .7], ['emilia', 228, .58], ['lucas', 312, .58]], place: 'La fiesta de las rosas' }
+    ],
+    8: [
+      { at: 0, bg: 8, cast: [['alejandro', 136, .73], ['ricardo', 260, .74]], place: 'El patio del castillo' },
+      { at: 6, bg: 10, cast: [['alejandro', 100, .72], ['isabella', 176, .7], ['ricardo', 288, .72]], place: 'La gran mesa' },
+      { at: 15, bg: 5, cast: [['emilia', 150, .6], ['ricardo', 288, .72]], place: 'La biblioteca' },
+      { at: 22, bg: 8, cast: [['emilia', 190, .6]], place: 'El patio' }
+    ],
+    9: [
+      { at: 0, bg: 10, cast: [['alejandro', 100, .72], ['isabella', 176, .7], ['ricardo', 290, .72]], place: 'La cena' },
+      { at: 7, bg: 1, cast: [['emilia', 190, .62]], place: 'La habitación' },
+      { at: 11, bg: 6, cast: [['emilia', 190, .6]], place: 'Los pasillos' },
+      { at: 13, bg: 1, cast: [['lucas', 190, .6]] },
+      { at: 21, bg: 5, cast: [['alejandro', 110, .72], ['isabella', 196, .7], ['lucas', 300, .58]], place: 'El castillo' },
+      { at: 24, bg: 9, cast: [['alejandro', 110, .72], ['isabella', 196, .7], ['lucas', 300, .58]], place: 'La tormenta' },
+      { at: 27, bg: 11, cast: [['alejandro', 84, .7], ['isabella', 150, .68], ['lucas', 216, .56], ['emilia', 300, .58]], place: 'El jardín secreto' }
+    ],
+    10: [
+      { at: 0, bg: 10, cast: [['alejandro', 104, .72], ['ricardo', 196, .72], ['isabella', 288, .7]], place: 'La sala del trono' },
+      { at: 25, bg: 5, cast: [['alejandro', 88, .7], ['ricardo', 160, .72], ['isabella', 230, .68], ['emilia', 300, .56], ['lucas', 344, .56]], place: 'Las puertas' },
+      { at: 32, bg: 10, cast: [['alejandro', 104, .7], ['ricardo', 196, .72], ['isabella', 288, .68]], place: 'La sala del trono' }
+    ],
+    11: [
+      { at: 0, bg: 11, cast: [['ricardo', 148, .72], ['emilia', 262, .6]], place: 'El jardín' },
+      { at: 14, bg: 7, cast: [['alejandro', 74, .7], ['isabella', 136, .68], ['emilia', 200, .56], ['lucas', 262, .56], ['ricardo', 330, .7]], place: 'La ceremonia' },
+      { at: 20, bg: 6, cast: [['alejandro', 90, .7], ['isabella', 156, .68], ['emilia', 224, .56], ['lucas', 292, .56]], place: 'El rosal nuevo' },
+      { at: 21, bg: 11, cast: [['alejandro', 74, .7], ['isabella', 136, .68], ['emilia', 200, .56], ['lucas', 262, .56], ['ricardo', 330, .7]], place: 'El jardín' }
+    ]
+  };
+  const shotsOf = c => SHOTS[c] || [{ at: 0, bg: c % 12, cast: [], place: '' }];
+  function shotAt(c, i) { let cur = shotsOf(c)[0]; for (const s of shotsOf(c)) if (i >= s.at) cur = s; return cur; }
+  const castHTML = list => `<svg class="epcast" viewBox="0 0 400 225" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${(list || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.5).toFixed(1))).join('')}</svg>`;
 
   /* ───────────── the player ───────────── */
-  const P = { c: 0, i: 0, list: [], playing: false, timer: null, speakOn: ST.seriesVoice !== false };
+  const P = { c: 0, i: 0, list: [], playing: false, timer: null, speakOn: ST.seriesVoice !== false, shot: null, layer: 0 };
 
   function stop() {
     if (P.timer) { clearTimeout(P.timer); P.timer = null; }
@@ -107,11 +167,42 @@ const Series = (() => {
   /* the mouth only moves while the voice is actually speaking, and it is the character
      standing in for the current line who moves it */
   function mouth(on) {
-    const plan = PLAN[P.c] || PLAN[0];
+    const cast = (P.shot && P.shot.cast) || [];
     $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
-    if (!on || !plan.length) return;
-    const el = $(`.epcast .actor[data-id="${plan[P.i % plan.length][0]}"]`);
+    if (!on || !cast.length) return;
+    const el = $(`.epcast .actor[data-id="${cast[P.i % cast.length][0]}"]`);
     if (el) el.classList.add('talking');
+  }
+
+  /* ── the picture: a cut swaps the backdrop behind a fade and puts the right people in it ── */
+  function setBgNow(n) {
+    const layers = $$('.epbg'); if (!layers.length) return;
+    layers[0].src = STORY.bg(n); layers[0].style.opacity = 1;
+    if (layers[1]) { layers[1].style.opacity = 0; layers[1].removeAttribute('src'); }
+    P.layer = 0;
+  }
+  function fadeBg(n) {
+    const layers = $$('.epbg'); if (layers.length < 2) return;
+    const cur = layers[P.layer], next = layers[1 - P.layer], src = STORY.bg(n);
+    if (cur && cur.getAttribute('src') === src) return;
+    next.src = src;
+    const show = () => { next.style.opacity = 1; if (cur) cur.style.opacity = 0; P.layer = 1 - P.layer; };
+    if (next.complete && next.naturalWidth) requestAnimationFrame(() => setTimeout(show, 30)); else next.onload = show;
+  }
+  function chyron(text) {
+    const el = $('#epChyron'); if (!el || !text) return;
+    el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  }
+  function applyScene() {
+    const shot = shotAt(P.c, P.i);
+    if (shot === P.shot) return;
+    const first = !P.shot;
+    P.shot = shot;
+    if (first) setBgNow(shot.bg); else fadeBg(shot.bg);
+    const cast = $('.epcast');
+    if (cast) { cast.innerHTML = (shot.cast || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.5).toFixed(1))).join(''); }
+    if (!first) chyron(shot.place);
+    $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
   }
 
   /* speaks one sentence and reports back when the sound really starts and stops */
@@ -136,6 +227,7 @@ const Series = (() => {
     const s = P.list[P.i]; if (!s) return;
     const big = $('#epBig'), second = $('#epSecond');
     if (!big) return;
+    applyScene();
     big.textContent = S.lang === 'en' ? s.en : s.es;
     second.textContent = S.lang === 'en' ? s.es : s.en;
     $('#epProg').style.width = Math.round((P.i + 1) / P.list.length * 100) + '%';
@@ -187,18 +279,20 @@ const Series = (() => {
 
   function episode(bid, c) {
     stop();
-    P.c = Math.max(0, +c || 0); P.i = 0;
+    P.c = Math.max(0, +c || 0); P.i = 0; P.shot = null; P.layer = 0;
     P.list = sentsOf(P.c);
     if (!P.list.length) return go('/series');
-    const ch = chOf(P.c);
+    const ch = chOf(P.c), first = shotAt(P.c, 0);
     setMain(`<section class="ep">
       <div class="epbar"><a class="iconbtn" href="#/series" aria-label="Back to series">‹</a>
         <div class="eptitle"><b>Episodio ${P.c + 1}</b><span>${esc(ch.title)} · ${esc(ch.titleEn)}</span></div>
         <button class="iconbtn" data-act="epSound" aria-label="${P.speakOn ? 'Mute the narration' : 'Turn the narration on'}" aria-pressed="${P.speakOn}">${P.speakOn ? '🔊' : '🔇'}</button></div>
       <div class="epstage epfilm">
-        <img class="epbg" src="${STORY.bg(P.c)}" alt="">
-        ${castHTML(P.c)}
+        <img class="epbg" src="${STORY.bg(first.bg)}" alt="">
+        <img class="epbg" alt="" style="opacity:0">
+        ${castHTML(first.cast)}
         <div class="eppetals" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="epchyron" id="epChyron" aria-live="polite"></div>
         <div class="epbar-prog"><i id="epProg" style="width:0"></i></div>
       </div>
       <div class="eptext"><p class="epbig" id="epBig" aria-live="polite"></p><p class="epsecond" id="epSecond"></p></div>
@@ -208,7 +302,8 @@ const Series = (() => {
       <p class="small eppos"></p>
       <p class="small center muted">Slow Spanish, one sentence at a time. The chapter quiz comes at the end of the episode.</p>
     </section>`);
-    P.playing = true; P.i = 0; paint(); tick();
+    P.shot = null;
+    P.playing = true; P.i = 0; applyScene(); paint(); tick();
   }
 
   function end() {
@@ -218,7 +313,7 @@ const Series = (() => {
     setMain(`<section class="ep epend">
       <div class="epbar"><a class="iconbtn" href="#/series" aria-label="Back to series">‹</a>
         <div class="eptitle"><b>Episodio ${P.c + 1}</b><span>${esc(ch.titleEn)}</span></div><span class="lvl">${mins(P.list.length)} min</span></div>
-      <div class="epstage"><img class="epbg" src="${STORY.bg(P.c)}" alt=""></div>
+      <div class="epstage"><img class="epbg" src="${STORY.bg(shotAt(P.c, P.list.length - 1).bg)}" alt=""></div>
       <div class="qcard center">${ORNAMENT}<span class="label">Episodio ${P.c + 1} · fin</span><h1>Fin del episodio</h1>
         <p class="sub">${esc(ch.titleEn)} — watched to the end.</p>
         ${q.done ? `<p class="okline">Quiz done · best score ${q.best}%</p>` : `<p class="small">The quiz for this chapter comes now: it is what unlocks episode ${P.c + 2}.</p>`}
@@ -261,7 +356,7 @@ const Series = (() => {
     const resume = seen ? nextIdx : 0;
     const upNext = eps.map((ch, i) => ({ ch, i })).filter(x => !watched(x.i) && x.i > resume).slice(0, 4);
     setMain(`<section class="series nf">
-      <div class="nfhero"><img src="${STORY.bg(resume)}" alt="">
+      <div class="nfhero"><img src="${STORY.bg(shotAt(resume, 0).bg)}" alt="">
         <div class="nfheroin">
           <span class="nfkicker">Serie original · Slow Spanish</span>
           <h1>${esc(STORY.title)}</h1>
@@ -276,13 +371,13 @@ const Series = (() => {
           <p class="nfseen">${seen} de ${eps.length} episodios vistos</p>
         </div></div>
       ${seen && upNext.length ? `<div class="nfhead"><h2 class="nfh2">A continuación</h2></div>
-        <div class="nfrow">${upNext.map(({ ch, i }) => `<a class="nfcard" href="#/series/${STORY.book}/${i}"><div class="nfthumb"><img src="${STORY.bg(i)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(sentsOf(i).length)} min</span></div><b>${esc(ch.title)}</b><small>${esc(ch.summary || '')}</small></a>`).join('')}</div>` : ''}
+        <div class="nfrow">${upNext.map(({ ch, i }) => `<a class="nfcard" href="#/series/${STORY.book}/${i}"><div class="nfthumb"><img src="${STORY.bg(shotAt(i, 0).bg)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(sentsOf(i).length)} min</span></div><b>${esc(ch.title)}</b><small>${esc(ch.summary || '')}</small></a>`).join('')}</div>` : ''}
       <div class="nfhead"><h2 class="nfh2">Episodios</h2><span class="nfcount">${eps.length} · un cuestionario al final de cada uno</span></div>
       <ol class="nflist">${eps.map((ch, i) => {
         const q = quizOf(i), w = watched(i), n = sentsOf(i).length;
         const tag = q.done ? `Quiz ${q.best}%` : w ? 'Visto' : '';
         return `<li class="nfep"><a href="#/series/${STORY.book}/${i}">
-          <div class="nfthumb"><img src="${STORY.bg(i)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(n)} min</span>${tag ? `<span class="nfscore">${tag}</span>` : ''}</div>
+          <div class="nfthumb"><img src="${STORY.bg(shotAt(i, 0).bg)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(n)} min</span>${tag ? `<span class="nfscore">${tag}</span>` : ''}</div>
           <div class="nfbody"><b>${esc(ch.title)}</b><i>${esc(ch.titleEn)}</i><p>${esc(ch.summary || '')}</p></div>
         </a></li>`;
       }).join('')}</ol>
