@@ -152,7 +152,7 @@ const Series = (() => {
   const castHTML = list => `<svg class="epcast" viewBox="0 0 400 225" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${(list || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.5).toFixed(1))).join('')}</svg>`;
 
   /* ───────────── the player ───────────── */
-  const P = { c: 0, i: 0, list: [], playing: false, timer: null, speakOn: ST.seriesVoice !== false, shot: null, layer: 0 };
+  const P = { c: 0, i: 0, list: [], playing: false, timer: null, speakOn: ST.seriesVoice !== false, shot: null, layer: 0, speakers: [], lastWho: null, lastM: null, lastF: null };
 
   function stop() {
     if (P.timer) { clearTimeout(P.timer); P.timer = null; }
@@ -164,37 +164,131 @@ const Series = (() => {
   /* leaving the section silences the narration, so it never talks over another screen */
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/series')) stop(); });
 
-  /* who a line belongs to: the first person it names, and only that one mouths it.
-     A line about the king is the king's, even when the queen is the one on the left. */
+  /* who is talking: Spanish names the speaker right after the speech verb — «dijo el
+     rey», «respondió Emilia» — or right in front of it, «Isabella dijo». A sentence that
+     only mentions someone is narration: nobody is talking, so no mouth moves. Quoted
+     words with no name carry on the voice that was already speaking. */
   const WHO = {
-    isabella: ['isabella', 'reina', 'reinas', 'madre', 'mama'],
-    alejandro: ['alejandro', 'rey', 'reyes', 'padre', 'papa'],
+    isabella: ['isabella', 'reina', 'madre', 'mama'],
+    alejandro: ['alejandro', 'rey', 'padre', 'papa'],
     emilia: ['emilia', 'nina', 'hermana', 'muchacha'],
-    lucas: ['lucas', 'nino', 'hermano', 'muchacho'],
+    lucas: ['lucas', 'nino', 'hermano', 'muchacho', 'armadura'],
     ricardo: ['ricardo', 'duque', 'primo']
   };
+  /* the verbs Spanish uses to hand a sentence to someone, written without accents */
+  const SAY = /\b(dijo|dijeron|dice|decir|decia|respondio|respondieron|responde|pregunto|preguntaron|pregunta|grito|gritaron|grita|susurro|susurraron|susurra|anadio|anadieron|anade|murmuro|murmuraron|murmura|explico|explicaron|explica|prometio|prometieron|promete|conto|contaron|cuenta|contesto|contestaron|contesta|exclamo|exclamaron|repitio|repitieron|repite|comento|comentaron)\b/g;
+  /* a group speaks with a plural verb: «respondieron los reyes», «dijeron los dos» */
+  const GROUP = [['reyes', ['alejandro', 'isabella']], ['gemelos', ['emilia', 'lucas']],
+                 ['hermanos', ['emilia', 'lucas']], ['ninos', ['emilia', 'lucas']],
+                 ['hijos', ['emilia', 'lucas']], ['todos', null], ['los dos', null]];
+  /* a speaker the story never draws: «dijo una señora» moves no mouth */
+  const SOMEBODY = /^\s*(un|una|unos|unas|algun|alguna|alguien|otro|otra|otros|otras)\b/;
+  /* somebody new walks in («un hombre mayor salió»): they take the scene, not the cast */
+  const NEWCOMER = /\b(un|una)\s+(hombre|mujer|senor|senora|sirviente|jardinero|guardia|muchacho|muchacha)\b/;
+  /* people in the story who are never drawn: a line of theirs moves no mouth */
+  const OFFSTAGE = ['teodoro', 'benito', 'margarita', 'jardinero', 'sirviente'];
+  const SEX = { isabella: 'f', emilia: 'f', alejandro: 'm', lucas: 'm', ricardo: 'm' };
   const plain = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  function speakerFor(text) {
-    const ids = ((P.shot && P.shot.cast) || []).map(c => c[0]);
-    if (!ids.length) return null;
-    const t = plain(text);
-    let best = null, bestAt = Infinity;
+  function wordAt(t, w, from) {
+    const re = new RegExp('(^|[^a-z])' + w + '($|[^a-z])', 'g');
+    re.lastIndex = Math.max(0, from);
+    const m = re.exec(t);
+    return m ? m.index : -1;
+  }
+  /* the first cast member a line names, and the nearest one from `from` on */
+  function named(t, ids) {
+    let at = -1, who = null;
     ids.forEach(id => (WHO[id] || [id]).forEach(w => {
-      const m = t.match(new RegExp('(^|[^a-z])' + w + '($|[^a-z])'));
-      if (m && m.index < bestAt) { bestAt = m.index; best = id; }
+      const i = wordAt(t, w, 0);
+      if (i >= 0 && (at < 0 || i < at)) { at = i; who = id; }
     }));
-    return best || ids[0];
+    return who;
+  }
+  function nearestAfter(t, ids, from) {
+    let at = -1, who = null;
+    ids.forEach(id => (WHO[id] || [id]).forEach(w => {
+      const i = wordAt(t, w, from);
+      if (i >= 0 && (at < 0 || i < at)) { at = i; who = id; }
+    }));
+    return { at, who };
+  }
+  /* «preguntó a la niña» names who is asked, not who asks */
+  const OBJECT = /(^|\s)(a|al|de|del|con|para|sobre|ante|hacia)(\s+(la|el|los|las|su|sus))?\s*$/;
+
+  function speakersFor(text) {
+    const ids = ((P.shot && P.shot.cast) || []).map(c => c[0]);
+    if (!ids.length) return [];
+    const t = plain(text), say = [];
+    /* blank out what is inside the quotation marks: «Alejandro» is who is spoken to,
+       the verb and the name around it are what tells who speaks */
+    const blank = t.replace(/«[^»]*»/g, s => ' '.repeat(s.length)).replace(/"[^"]*"/g, s => ' '.repeat(s.length));
+    const all = Object.keys(WHO);
+    const mouth = id => ids.includes(id);      // drawn in this shot?
+    let heard = false, m;
+    SAY.lastIndex = 0;
+    while ((m = SAY.exec(blank))) {
+      heard = true;
+      const verb = m[1], end = m.index + verb.length;
+      /* «respondieron los reyes», «dijeron los dos»: a plural verb and a group */
+      if (/(ron|an|en)$/.test(verb)) {
+        const group = GROUP.map(([w, list]) => ({ at: wordAt(blank, w, end), list }))
+          .filter(x => x.at >= 0 && x.at - end < 14).sort((a, b) => a.at - b.at)[0];
+        if (group) { say.push(...(group.list || ids).filter(mouth)); break; }
+      }
+      /* «dijo una señora»: somebody the story never draws — no mouth moves for them */
+      if (SOMEBODY.test(blank.slice(end, end + 12))) { P.lastWho = null; return []; }
+      /* «no dijo nada»: a verb that says there was no talking */
+      if (/^\s+(nada|nunca|silencio)\b/.test(blank.slice(end, end + 12))) return [];
+      const after = nearestAfter(blank, all, end);
+      if (after.who && after.at - end < 40 && !OBJECT.test(blank.slice(end, after.at))) {
+        if (mouth(after.who)) say.push(after.who);
+        else P.lastWho = null;                 // named, but not in this shot
+        break;
+      }
+      /* «respondió él» / «dijo ella»: the last man or woman the story named. The accent
+         is the difference between the pronoun (él) and the article (el jardinero). */
+      const pro = /^\s*(él|ella)\b/.exec((text || '').toLowerCase().slice(end, end + 6));
+      if (pro) {
+        const want = pro[1] === 'él' ? P.lastM : P.lastF;
+        if (want && mouth(want)) say.push(want);
+        else if (want) P.lastWho = null;       // the one talking is off this shot
+        break;
+      }
+      /* «Isabella dijo»: a name right in front of the verb, never one inside the quote */
+      const front = blank.slice(0, m.index);
+      /* an unnamed subject in front — «un niño gritó» — is somebody never drawn */
+      if (/(^|\s)(un|una)\s+[a-z]+\s*$/.test(front)) { P.lastWho = null; return []; }
+      let hit = null;
+      all.forEach(id => (WHO[id] || [id]).forEach(w => {
+        const at = front.lastIndexOf(w);
+        if (at < 0) return;
+        const gap = front.slice(at + w.length);
+        if (gap.trim().split(/\s+/).filter(Boolean).length <= 2 && /^[a-z\s,]*$/.test(gap) && !/\bno\b/.test(gap)) hit = hit || id;
+      }));
+      if (hit) { if (mouth(hit)) say.push(hit); else P.lastWho = null; break; }
+    }
+    /* quoted words with no name carry on the person the story is already with — but
+       never for a speaker the story does not draw (Margarita, Teodoro, Benito) */
+    const absent = OFFSTAGE.some(n => wordAt(t, n, 0) >= 0);
+    if (!say.length && !absent && /[«»"]/.test(t)) {
+      /* a bare quotation with no speech verb: whoever it names around it, else the
+         person the story is with; a name that is not in this shot mouths nothing */
+      const mine = heard ? null : named(blank, all);
+      const pick = mine && mouth(mine) ? mine : (P.lastWho && mouth(P.lastWho) ? P.lastWho : null);
+      if (pick) say.push(pick);
+    }
+    return say;
   }
 
-  /* the mouth only moves while the voice is actually speaking, and only on the character
-     the line belongs to; everyone else stands still and listens */
+  /* the mouth only moves while the voice is actually speaking, and only on the person
+     the sentence says is talking; everyone else stands still and listens */
   function mouth(on) {
     $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
     if (!on) return;
-    const who = speakerFor(P.text);
-    if (!who) return;
-    const el = $(`.epcast .actor[data-id="${who}"]`);
-    if (el) el.classList.add('talking');
+    (P.speakers || []).forEach(id => {
+      const el = $(`.epcast .actor[data-id="${id}"]`);
+      if (el) el.classList.add('talking');
+    });
   }
 
   /* ── the picture: a cut swaps the backdrop behind a fade and puts the right people in it ── */
@@ -252,6 +346,14 @@ const Series = (() => {
     if (!big) return;
     P.text = s.es;
     applyScene();
+    const ids = ((P.shot && P.shot.cast) || []).map(c => c[0]);
+    const line = plain(s.es);
+    /* names inside the quotation are who is spoken to, not the one speaking */
+    const outside = line.replace(/«[^»]*»/g, ' ').replace(/"[^"]*"/g, ' ');
+    P.speakers = speakersFor(s.es);
+    const here = named(outside, Object.keys(WHO));
+    if (SEX[here] === 'm') P.lastM = here; else if (here) P.lastF = here;
+    P.lastWho = OFFSTAGE.some(n => wordAt(line, n, 0) >= 0) || NEWCOMER.test(outside) ? null : (here || P.lastWho);
     big.textContent = S.lang === 'en' ? s.en : s.es;
     second.textContent = S.lang === 'en' ? s.es : s.en;
     $('#epProg').style.width = Math.round((P.i + 1) / P.list.length * 100) + '%';
@@ -304,6 +406,7 @@ const Series = (() => {
   function episode(bid, c) {
     stop();
     P.c = Math.max(0, +c || 0); P.i = 0; P.shot = null; P.layer = 0;
+    P.speakers = []; P.lastWho = null; P.lastM = null; P.lastF = null;
     P.list = sentsOf(P.c);
     if (!P.list.length) return go('/series');
     const ch = chOf(P.c), first = shotAt(P.c, 0);
