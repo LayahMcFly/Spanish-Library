@@ -1,7 +1,7 @@
 {
   "name": "Biblioteca de las Rosas",
   "short_name": "Biblioteca",
-  "description": "Read Spanish stories with English beside every sentence. Works offline.",
+  "description": "Spanish stories with English beside every sentence, now as slow animated episodes, each with a quiz. Works offline.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -9,6 +9,9 @@
   "background_color": "#fbf3e4",
   "theme_color": "#6e1f3a",
   "lang": "en",
+  "screenshots": [
+    { "src": "preview.jpg", "sizes": "1200x630", "type": "image/jpeg", "form_factor": "wide" }
+  ],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

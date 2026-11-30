@@ -89,7 +89,7 @@ const Series = (() => {
       { at: 0, bg: 0, cast: [['isabella', 190, .72]], place: 'El castillo' },
       { at: 6, bg: 4, cast: [['isabella', 190, .72]], place: 'El mercado del pueblo' },
       { at: 12, bg: 2, cast: [['isabella', 190, .72]], place: 'El orfanato' },
-      { at: 17, bg: 3, cast: [['isabella', 120, .7], ['emilia', 232, .58], ['lucas', 312, .58]], place: 'Dentro del orfanato' }
+      { at: 17, bg: 14, cast: [['isabella', 120, .7], ['emilia', 232, .58], ['lucas', 312, .58]], place: 'Dentro del orfanato' }
     ],
     2: [
       { at: 0, bg: 3, cast: [['isabella', 110, .7], ['emilia', 226, .58], ['lucas', 312, .58]], place: 'El orfanato' },
@@ -102,7 +102,7 @@ const Series = (() => {
     ],
     4: [
       { at: 0, bg: 3, cast: [['isabella', 110, .7], ['emilia', 226, .58], ['lucas', 312, .58]], place: 'El orfanato' },
-      { at: 17, bg: 11, cast: [['alejandro', 96, .72], ['isabella', 170, .7], ['emilia', 248, .58], ['lucas', 324, .58]], place: 'El jardín del orfanato' }
+      { at: 17, bg: 15, cast: [['alejandro', 96, .72], ['isabella', 170, .7], ['emilia', 248, .58], ['lucas', 324, .58]], place: 'El jardín del orfanato' }
     ],
     5: [
       { at: 0, bg: 8, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'El castillo' },
@@ -112,7 +112,7 @@ const Series = (() => {
     ],
     6: [
       { at: 0, bg: 1, cast: [['emilia', 190, .62]], place: 'La habitación' },
-      { at: 5, bg: 5, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'El castillo' },
+      { at: 5, bg: 13, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'Los pasillos del castillo' },
       { at: 8, bg: 6, cast: [['emilia', 150, .6], ['lucas', 262, .6]], place: 'El jardín de la reina' },
       { at: 13, bg: 11, cast: [['emilia', 140, .6], ['lucas', 258, .6]], place: 'El jardín secreto' }
     ],
@@ -123,21 +123,21 @@ const Series = (() => {
     8: [
       { at: 0, bg: 8, cast: [['alejandro', 136, .73], ['ricardo', 260, .74]], place: 'El patio del castillo' },
       { at: 6, bg: 10, cast: [['alejandro', 100, .72], ['isabella', 176, .7], ['ricardo', 288, .72]], place: 'La gran mesa' },
-      { at: 15, bg: 5, cast: [['emilia', 150, .6], ['ricardo', 288, .72]], place: 'La biblioteca' },
+      { at: 15, bg: 12, cast: [['emilia', 150, .6], ['ricardo', 288, .72]], place: 'La biblioteca' },
       { at: 22, bg: 8, cast: [['emilia', 190, .6]], place: 'El patio' }
     ],
     9: [
       { at: 0, bg: 10, cast: [['alejandro', 100, .72], ['isabella', 176, .7], ['ricardo', 290, .72]], place: 'La cena' },
       { at: 7, bg: 1, cast: [['emilia', 190, .62]], place: 'La habitación' },
-      { at: 11, bg: 6, cast: [['emilia', 190, .6]], place: 'Los pasillos' },
+      { at: 11, bg: 13, cast: [['emilia', 190, .6]], place: 'Los pasillos' },
       { at: 13, bg: 1, cast: [['lucas', 190, .6]] },
-      { at: 21, bg: 5, cast: [['alejandro', 110, .72], ['isabella', 196, .7], ['lucas', 300, .58]], place: 'El castillo' },
+      { at: 21, bg: 12, cast: [['alejandro', 110, .72], ['isabella', 196, .7], ['lucas', 300, .58]], place: 'La biblioteca' },
       { at: 24, bg: 9, cast: [['alejandro', 110, .72], ['isabella', 196, .7], ['lucas', 300, .58]], place: 'La tormenta' },
       { at: 27, bg: 11, cast: [['alejandro', 84, .7], ['isabella', 150, .68], ['lucas', 216, .56], ['emilia', 300, .58]], place: 'El jardín secreto' }
     ],
     10: [
       { at: 0, bg: 10, cast: [['alejandro', 104, .72], ['ricardo', 196, .72], ['isabella', 288, .7]], place: 'La sala del trono' },
-      { at: 25, bg: 5, cast: [['alejandro', 88, .7], ['ricardo', 160, .72], ['isabella', 230, .68], ['emilia', 300, .56], ['lucas', 344, .56]], place: 'Las puertas' },
+      { at: 25, bg: 13, cast: [['alejandro', 88, .7], ['ricardo', 160, .72], ['isabella', 230, .68], ['emilia', 300, .56], ['lucas', 344, .56]], place: 'Las puertas' },
       { at: 32, bg: 10, cast: [['alejandro', 104, .7], ['ricardo', 196, .72], ['isabella', 288, .68]], place: 'La sala del trono' }
     ],
     11: [
