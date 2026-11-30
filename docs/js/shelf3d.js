@@ -271,14 +271,14 @@ const Shelf3D = (() => {
     const covers = await Promise.all(books.map(b => coverTexture(THREE, COVERS[b.cover] || COVERS.castle)));
     if (dead()) { covers.forEach(t => t && t.dispose()); disposeInstance({ scene, renderer, env }); return; }
 
-    /* books spread over the shelves from the bottom up: 3, 3, 2, 2, 2 — the top shelf is left
-       clear, the way a real bookcase looks when it is still being filled. */
-    const PLAN = [3, 3, 2, 2, 2];
-    let next = 0;
-    PLAN.forEach((count, shelf) => {
+    /* the library stands together: each row is filled right across the case, and only when a shelf
+       is full do the rest of the books carry on down onto the shelf below */
+    const SHELF_W = 1.08;                                 // clear width between the sides of the case
+    const PER_SHELF = Math.max(1, Math.floor((SHELF_W + GAP) / (BOOK_T + GAP)));
+    for (let shelf = SHELVES.length - 2, i = 0; shelf >= 0 && i < books.length; shelf--) {
       const idx = [];
-      for (let k = 0; k < count && next < books.length; k++) idx.push(next++);
-      if (!idx.length) return;
+      for (let k = 0; k < PER_SHELF && i < books.length; k++) idx.push(i++);
+      if (!idx.length) break;
       const rowW = idx.length * BOOK_T + (idx.length - 1) * GAP;
       /* a soft contact shadow so the books sit on the board instead of floating above it */
       const pad = new THREE.Mesh(
@@ -304,7 +304,7 @@ const Shelf3D = (() => {
         meshes.push(mesh);
         cursor += BOOK_T + GAP;
       });
-    });
+    }
     scene.add(booksGroup);
 
     /* camera that fits the bookcase whatever the screen shape */
