@@ -203,6 +203,11 @@ const Reader = (() => {
     const note = s.note && (s.note.toLowerCase().includes(`"${lw}"`) || s.note.toLowerCase().includes(`"${e.lemma}"`)) ? s.note : '';
     return { text: parts.join(' '), note };
   }
+  /* the sentence under a word, in the order chosen in Settings */
+  const exboxLines = s => (S.lang === 'en'
+    ? `<p class="es">${esc(s.en || s.es || '')}</p><p class="en">${esc(s.es || '')}</p>`
+    : `<p class="es">${esc(s.es || s.en || '')}</p><p class="en">${esc(s.en || '')}</p>`);
+
   /* Words in a book brought in from the internet are not in the built-in dictionary, which only
      knows the hand-written stories. Rather than a dead end, offer one word from the translator,
      keep it once it arrives, and let it be saved to the notebook like any other word. */
@@ -218,7 +223,7 @@ const Reader = (() => {
         ? `<dl class="wdl"><div><dt>${enFirst ? 'Español' : 'English'}</dt><dd>${esc(known)}</dd></div>
             <div><dt>Where it came from</dt><dd>Translated here and kept with this word; it is not in the built-in dictionary.</dd></div></dl>`
         : `<p class="small">This word is not in the built-in dictionary, which only knows the hand-written stories. Look it up once — only the word leaves your device — and it is kept for good.</p>`}
-      ${sent ? `<div class="exbox"><span class="label">In this sentence</span><p class="es">${esc(sent.es || sent.en || '')}</p><p class="en">${esc(sent.en || '')}</p></div>` : ''}
+      ${sent ? `<div class="exbox"><span class="label">In this sentence</span>${exboxLines(sent)}</div>` : ''}
       <div class="row wrap">
         ${known ? `<button class="btn ${saved ? 'gold on' : 'primary'}" data-act="saveWord">${saved ? '★ Saved to notebook' : '☆ Save to vocabulary'}</button>`
           : `<button class="btn primary" data-act="lookWord" data-w="${esc(lw)}">Look the word up</button>`}
@@ -243,7 +248,7 @@ const Reader = (() => {
       </dl>
       <div class="note"><span class="label">Knowledge ${rec.score}%</span><div class="bar"><i style="width:${rec.score}%"></i></div><p class="small">${esc(Know.advice(rec))}</p><p class="small">Read without help: ${rec.plain} sentence${rec.plain === 1 ? '' : 's'} · Checked: ${rec.helps} time${rec.helps === 1 ? '' : 's'}</p></div>
       ${cx.text ? `<div class="note"><span class="label">Meaning in context</span><p>${esc(cx.text)}</p>${cx.note ? `<p class="small">${esc(cx.note)}</p>` : ''}</div>` : ''}
-      ${ex ? `<div class="exbox"><span class="label">Example</span><p class="es">${esc(ex.es)}</p><p class="en">${esc(ex.en)}</p></div>` : ''}
+      ${ex ? `<div class="exbox"><span class="label">Example</span>${exboxLines(ex)}</div>` : ''}
       <div class="row wrap">
         <button class="btn ${rec.saved ? 'gold on' : 'primary'}" data-act="saveWord">${rec.saved ? '★ Saved to notebook' : '☆ Save to vocabulary'}</button>
         <button class="btn ghost" data-act="nbReview">Practice vocabulary</button>
