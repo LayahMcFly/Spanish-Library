@@ -340,20 +340,37 @@ const Shelf3D = (() => {
       camera.position.set(target.x + sp * Math.sin(view.theta) * r, target.y + Math.cos(view.phi) * r, target.z + sp * Math.cos(view.theta) * r);
       camera.lookAt(target);
       camera.updateMatrixWorld();
+      if (out && out.userData.pull > 0) setPull(out, out.userData.pull);   // a book in hand follows the view
     }
     const draw = () => renderer.render(scene, camera);
 
-    /* drag the shelf to look around; drag a book down (or tap it) to slide it out; off the shelf it
-       rises to a display spot in front of the case, where its cover can be read and pressed */
-    const OUT = { x: 0.274, y: 1.54, z: 1.95 }, PULL_TURN = 1.44;
+    /* drag a book down off the shelf and it comes to the viewer: it is put in front of the lens and
+       turned to face it, so it lands on screen whichever way the case has been turned */
+    const OUT_DIST = 1.15, vUp = new THREE.Vector3(0, 1, 0);
+    const vX = new THREE.Vector3(), vY = new THREE.Vector3(), vZ = new THREE.Vector3();
+    const outPos = new THREE.Vector3(), qOut = new THREE.Quaternion(), qId = new THREE.Quaternion();
+    const mOut = new THREE.Matrix4();
+    function outPose(pos) {
+      camera.updateMatrixWorld();
+      camera.getWorldDirection(vZ);                        // where the lens is looking
+      pos.copy(camera.position).addScaledVector(vZ, OUT_DIST);
+      vX.copy(camera.position).sub(pos).normalize();       // from the book back towards the lens
+      vZ.crossVectors(vX, vUp).normalize();
+      vY.crossVectors(vZ, vX);
+      mOut.makeBasis(vX, vY, vZ);                          // cover (+x) towards the eye, book upright
+      qOut.setFromRotationMatrix(mOut);
+    }
     function setPull(mesh, t) {
       const u = mesh.userData;
+      outPose(outPos);
       mesh.position.set(
-        u.base.x + (OUT.x - u.base.x) * t,
-        u.base.y + (OUT.y - u.base.y) * t,
-        u.base.z + (OUT.z - u.base.z) * t
+        u.base.x + (outPos.x - u.base.x) * t,
+        u.base.y + (outPos.y - u.base.y) * t,
+        u.base.z + (outPos.z - u.base.z) * t
       );
-      mesh.rotation.y = -t * PULL_TURN;      // turn the cover towards whoever is looking
+      if (t <= 0) mesh.quaternion.copy(qId);
+      else if (t >= 1) mesh.quaternion.copy(qOut);
+      else mesh.quaternion.slerpQuaternions(qId, qOut, t);
     }
     let out = null, down = null, mode = null, moved = 0, hoverId = null, loopOn = false, stopped = false;
     const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -444,7 +461,7 @@ const Shelf3D = (() => {
     }
     const el = renderer.domElement;
     const fingers = new Map();
-    let pinch = null, reshelved = false;
+    let pinch = null, reshelved = false, stepping = false;
     const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const midway = () => { const [a, b] = [...fingers.values()]; return { clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 }; };
     el.addEventListener('pointerdown', e => {
@@ -453,18 +470,17 @@ const Shelf3D = (() => {
       if (fingers.size >= 2) {
         /* a second finger turns what was a book slide or an orbit into a pinch */
         if (out) { const b = out; const back = b.userData.pull > 0.5 ? 1 : 0; sendTo(b, back); if (!back) out = null; }
-        down = null; mode = null; reshelved = false;
+        down = null; mode = null; reshelved = false; stepping = false;
         el.classList.remove('grabbing');
         pinch = { d: spread(), r: view.radius };
         return;
       }
       down = { x: e.clientX, y: e.clientY };
-      moved = 0; reshelved = false;
+      moved = 0; reshelved = false; stepping = false;
       el.classList.add('grabbing');
       const hit = pick(e);
       if (hit) {
-        /* close up to a shelf a drag slides along it; a tap still takes the book out */
-        mode = zoomed() ? 'orbit' : 'book';
+        mode = 'book';
         if (out && out !== hit) sendTo(out, 0);
         out = hit;
         el.classList.add('over-book');
@@ -502,6 +518,9 @@ const Shelf3D = (() => {
         return;
       }
       if (mode === 'book' && out) {
+        /* dragged from a close-up, the case steps back while the book slides out, since an out book
+           always sits in front of the lens */
+        if (zoomed() && !stepping) { stepping = true; animateView(view.fitR, HOME.x, HOME.y); }
         /* every move adds to the pull already shown, so a slow drag still slides the book out */
         const t = clamp(out.userData.pull + (dy + Math.abs(dx) * 0.5) / 190, 0, 1);
         out.userData.pull = out.userData.target = t;
@@ -514,7 +533,7 @@ const Shelf3D = (() => {
       if (fingers.size < 2) pinch = null;
       if (!down) return;
       const travelled = moved, book = out, wasOrbit = mode === 'orbit', tucked = reshelved;
-      down = null; mode = null; reshelved = false;
+      down = null; mode = null; reshelved = false; stepping = false;
       el.classList.remove('grabbing');
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       if (!book) {
@@ -522,13 +541,9 @@ const Shelf3D = (() => {
         return;
       }
       if (travelled < 8) {
-        /* a tap: take a shelved book out, or open one that is already out */
+        /* a tap only opens a book that is already out; books come off the shelf by being dragged */
         if (book.userData.target > 0.5) { if (typeof open === 'function') open(book.userData.bookId); }
-        else {
-          /* taken from a close-up: step back so the book has room to come out and turn */
-          if (zoomed()) animateView(view.fitR, HOME.x, HOME.y);
-          sendTo(book, 1);
-        }
+        else { book.userData.pull = book.userData.target = 0; setPull(book, 0); out = null; draw(); }
       } else {
         const stay = !wasOrbit && book.userData.pull > 0.42;
         sendTo(book, stay ? 1 : 0);
