@@ -10,6 +10,9 @@ for d, _, fs in os.walk(root):
     for f in fs:
         p = os.path.relpath(os.path.join(d, f), root).replace(os.sep, '/')
         if p in ('sw.js', 'version.json'): continue
+        # vendor/ holds three.js and the bookcase model: fetched on demand, then cached by the
+        # service worker's runtime cache, so phones that cannot draw 3D never download it.
+        if p.startswith('vendor/'): continue
         files.append(p)
 files.sort()
 assets = ['./'] + files

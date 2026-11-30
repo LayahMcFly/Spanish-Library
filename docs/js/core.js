@@ -1,6 +1,6 @@
 'use strict';
 /* ───────────────────────── core: helpers, storage, settings, router ───────────────────────── */
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const APP_NAME = 'Biblioteca de las Rosas';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -16,7 +16,7 @@ const stripAccents = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const SETTINGS_DEFAULT = {
   theme: 'light', esSize: 21, enSize: 16, lineH: 1.75, width: 640,
   anim: true, sound: true, mode: 'beginner', assist: true,
-  sentHL: true, vocabHL: true, rate: 0.8, tapMode: 'words', level: 'all'
+  sentHL: true, vocabHL: true, rate: 0.8, tapMode: 'words', level: 'all', shelf3d: true
 };
 let S = { ...SETTINGS_DEFAULT };
 try { Object.assign(S, JSON.parse(localStorage.getItem('sl.settings') || '{}')); } catch (e) { /* ignore */ }
@@ -263,6 +263,7 @@ function route() {
   if (currentRoute === 'read' && name !== 'read' && typeof Reader !== 'undefined') Reader.credit();
   currentRoute = name;
   closeSheetNow();
+  if (typeof Shelf3D !== 'undefined') Shelf3D.release();
   const fn = Routes[name] || Routes.library;
   const main = $('#main');
   main.classList.remove('enter'); void main.offsetWidth;

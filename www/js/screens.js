@@ -38,8 +38,17 @@ function shelfHTML(books) {
   for (let i = 0; i < books.length; i += cols) rows.push(books.slice(i, i + cols));
   return `<div class="shelf">${rows.map(r => `<div class="bsrow"><div class="bsstage"><div class="bsbooks" style="--cols:${cols}">${r.map(bookCard).join('')}</div><div class="bsplank" aria-hidden="true"></div></div><div class="bslabels" style="--cols:${cols}">${r.map(bookLabel).join('')}</div></div>`).join('')}</div>`;
 }
+function bookLabels(books, cls) {
+  const cols = shelfColsNow = shelfCols();
+  return `<div class="bslabels ${cls}" style="--cols:${cols}">${books.map(bookLabel).join('')}</div>`;
+}
+/* the 3D bookcase: a canvas you drag, plus the same books as real links underneath */
+function shelf3dHTML(books) {
+  return `<div class="shelf3d" data-s3d><div class="s3d-stage loading" data-s3d-stage aria-hidden="true"></div><p class="s3d-hint">Drag to look around · tap a book to open it</p>${bookLabels(books, 's3d-labels')}</div>`;
+}
 
 function renderLibrary() {
+  if (typeof Shelf3D !== 'undefined') Shelf3D.release();
   const q = stripAccents(Lib.q.toLowerCase());
   let books = BOOKS.filter(b => {
     if (S.level !== 'all' && !levelsOf(b).includes(S.level) && Lib.level === 'all' && false) return false;
@@ -51,6 +60,8 @@ function renderLibrary() {
     if (Lib.status === 'done' && !s.finished) return false;
     return true;
   });
+  /* the 3D view is for browsing; searching or filtering switches to the flat shelf */
+  const use3d = typeof Shelf3D !== 'undefined' && !Lib.q && Lib.level === 'all' && Lib.status === 'all' && books.length > 0 && Shelf3D.available();
   const last = ST.recent.map(Lib.bk).filter(b => b && Lib.stats(b).started && !Lib.stats(b).finished)[0];
   const recent = ST.recent.map(Lib.bk).filter(Boolean).slice(0, 4);
   const lastP = last && ST.progress[last.id];
@@ -61,7 +72,7 @@ function renderLibrary() {
   if (Lib.tab === 'shelf') {
     main = `${last && !Lib.q && Lib.status === 'all' && Lib.level === 'all' ? `<section class="hero"><div class="hcover">${coverHTML(last)}</div><div class="hinfo"><span class="label">Continue reading</span><h2>${esc(last.title)}</h2><p>Chapter ${lastP.ch + 1}: ${esc(last.chapters[lastP.ch].title)}</p><div class="bar"><i style="width:${Lib.stats(last).pct}%"></i></div><a class="btn primary" href="#/read/${last.id}/${lastP.ch}/${lastPage}">Continue · page ${lastPage + 1}</a></div></section>` : ''}
       ${recent.length && !Lib.q && Lib.status === 'all' && Lib.level === 'all' ? `<section><h2 class="h2">Recently opened</h2><div class="recent">${recent.map(b => `<a class="rcard" href="#/book/${b.id}"><div class="rc">${coverHTML(b)}</div><span>${esc(b.title)}</span></a>`).join('')}</div></section>` : ''}
-      <section><h2 class="h2">The shelf</h2>${books.length ? shelfHTML(books) : `<div class="empty small">${ORNAMENT}<p>${Lib.level !== 'all' && BOOKS.every(b => !levelsOf(b).includes(Lib.level)) ? `There are no ${Lib.level} stories yet.` : 'No stories match your search.'}</p><button class="btn ghost" data-act="clearFilters">Clear filters</button></div>`}</section>`;
+      <section><h2 class="h2">The shelf</h2>${books.length ? (use3d ? shelf3dHTML(books) : shelfHTML(books)) : `<div class="empty small">${ORNAMENT}<p>${Lib.level !== 'all' && BOOKS.every(b => !levelsOf(b).includes(Lib.level)) ? `There are no ${Lib.level} stories yet.` : 'No stories match your search.'}</p><button class="btn ghost" data-act="clearFilters">Clear filters</button></div>`}</section>`;
   } else {
     main = `<section><h2 class="h2">Bookmarks</h2>${bms.length ? `<div class="bmlist">${bms.map((m, i) => { const b = Lib.bk(m.book); if (!b) return ''; const pg = Reader.pagesOf(b, m.ch)[m.page]; const s = pg && pg[0][0]; return `<div class="bm"><a href="#/read/${m.book}/${m.ch}/${m.page}"><svg viewBox="0 0 24 40" width="18" height="30"><path d="M2 0h20v38l-10-8-10 8z"/></svg><div><b>${esc(b.title)}</b><span>Chapter ${m.ch + 1} · page ${m.page + 1}</span>${s ? `<em class="es">${esc(s.es)}</em>` : ''}</div></a><button class="iconbtn" data-act="delBm" data-i="${i}" aria-label="Delete bookmark">✕</button></div>`; }).join('')}</div>` : `<div class="empty small">${ORNAMENT}<p>No bookmarks yet. While reading, tap the ribbon in the corner of a page.</p></div>`}</section>`;
   }
@@ -72,6 +83,14 @@ function renderLibrary() {
     <div class="chips">${[['all', 'All'], ['saved', 'Saved ♥'], ['progress', 'In progress'], ['done', 'Completed']].map(([k, l]) => `<button class="chip alt${Lib.status === k ? ' on' : ''}" data-act="libStatus" data-k="${k}">${l}</button>`).join('')}</div>` : ''}
     ${main}</section>`);
   const qi = $('#libq'); if (qi) qi.addEventListener('input', () => { Lib.q = qi.value; const p = qi.selectionStart; renderLibrary(); const n = $('#libq'); n.focus(); n.setSelectionRange(p, p); });
+  if (use3d) {
+    const host = $('.shelf3d');
+    if (host) Shelf3D.mount(host, books, id => go('/book/' + id)).catch(() => {
+      /* no WebGL, a lost context or a blocked model: quietly use the flat shelf */
+      const h = $('.shelf3d');
+      if (h && document.body.contains(h)) h.outerHTML = shelfHTML(books);
+    });
+  }
 }
 ACT.libTab = el => { Lib.tab = el.dataset.t; renderLibrary(); };
 ACT.libLevel = el => { Lib.level = el.dataset.l; renderLibrary(); };
@@ -153,7 +172,8 @@ const Controls = {
     anim: { type: 'toggle', label: 'Animations', sub: 'Floating petals, page turns and sparkles. Also off automatically if your device asks for reduced motion.' },
     sound: { type: 'toggle', label: 'Sound effects' },
     rate: { type: 'range', label: 'Spanish audio speed', min: 0.4, max: 1.2, step: 0.05, unit: '×' },
-    level: { type: 'seg', label: 'My Spanish level', opts: [['all', 'All'], ...LEVELS.map(l => [l, l])], sub: 'Set automatically by the Level test in the Tutor. Only A1 and A2 stories exist so far.' }
+    level: { type: 'seg', label: 'My Spanish level', opts: [['all', 'All'], ...LEVELS.map(l => [l, l])], sub: 'Set automatically by the Level test in the Tutor. Only A1 and A2 stories exist so far.' },
+    shelf3d: { type: 'toggle', label: '3D bookshelf', sub: 'A real bookcase you can drag to look around. Turn it off on older phones or to save data.' }
   },
   html(keys) {
     return keys.map(k => {
@@ -190,6 +210,7 @@ function renderSettings() {
     <div class="card"><h2 class="h3">Reading</h2>${Controls.html(['mode', 'assist', 'tapMode', 'esSize', 'enSize', 'lineH', 'width', 'theme', 'sentHL', 'vocabHL'])}
       <div class="preview" aria-label="Preview"><p class="es">La reina abrió las puertas del castillo.</p><p class="en">The queen opened the doors of the castle.</p></div></div>
     <div class="card"><h2 class="h3">Sound and motion</h2>${Controls.html(['anim', 'sound', 'rate'])}<button class="btn ghost" data-act="testVoice">🔊 Test the Spanish voice</button></div>
+    <div class="card"><h2 class="h3">Library</h2>${Controls.html(['shelf3d'])}<p class="small">The 3D shelf is only downloaded when your device can draw it, and it stays available offline after the first visit. On weaker phones, or when you search, the flat shelf is used.</p></div>
     <div class="card"><h2 class="h3">Learning level</h2>${Controls.html(['level'])}</div>
     <div class="card"><h2 class="h3">Your data</h2><p class="small">Everything is stored on this device only (IndexedDB with a copy in local storage). Export a backup before clearing your browser data or changing phones.</p>
       <div class="row wrap"><button class="btn primary" data-act="exportData">Export backup</button><label class="btn ghost filebtn">Import backup<input type="file" id="impfile" accept="application/json,.json" hidden></label><button class="btn danger" data-act="resetData">Erase all progress</button></div>

@@ -57,6 +57,18 @@ Which number to bump (the footer shows `vMAJOR.MINOR.PATCH`):
 
 To add a book, copy the pattern in `www/data/book3.js` (each line is `Spanish ## English ## optional note`, with hand-written `qs` reading questions), add every new word to `www/data/lexicon3.js`, run `node tools/check.js` until it reports nothing missing, bump `APP_VERSION`, and run `python3 tools/build.py`.
 
+## Vendored files
+
+`www/vendor/` holds the 3D bookshelf. These files are deliberately left out of the service worker precache in `tools/build.py`: they are only fetched when the 3D shelf is actually shown, then cached at runtime, so phones that fall back to the flat shelf never download them.
+
+| File | Source | Licence |
+| --- | --- | --- |
+| `three.module.min.js`, `three.core.min.js` | [three.js](https://threejs.org) 0.180.0 | MIT |
+| `GLTFLoader.js`, `BufferGeometryUtils.js` | three.js examples, with their imports pointed at the local three build | MIT |
+| `bookshelf.glb` | [Poly Haven](https://polyhaven.com/a/wooden_bookshelf_worn) "Wooden Bookshelf Worn", textures resized to 512 px and packed into one GLB | CC0 |
+
+The 3D shelf only runs when the device reports enough memory and CPU cores and has WebGL; otherwise, and whenever you search or filter, the flat CSS shelf is used. Turning it off is in Settings → Library.
+
 ## Known limits
 
 - Chapters are short: about 100 to 300 words for most books, not 800 to 1500.
