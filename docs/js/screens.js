@@ -20,15 +20,23 @@ const Lib = {
 const levelsOf = b => b.level.replace('–', ' ').split(/\s+/);
 
 function coverHTML(b) { return `<div class="cover">${COVERS[b.cover] || COVERS.castle}</div>`; }
+/* one book standing on the shelf: cover, page block and the save heart */
+const shelfCols = () => (window.innerWidth <= 620 ? 2 : window.innerWidth <= 900 ? 3 : 4);
+let shelfColsNow = 0;
 function bookCard(b) {
   const s = Lib.stats(b), saved = ST.saved[b.id];
-  const resume = ST.progress[b.id] && s.started && !s.finished;
   return `<article class="bcard"><a class="bcover" href="#/book/${b.id}" aria-label="Open ${esc(b.title)}">${coverHTML(b)}${s.finished ? '<span class="badge done">Completed</span>' : ''}</a>
-    <button class="heart${saved ? ' on' : ''}" data-act="toggleSaved" data-b="${b.id}" aria-label="${saved ? 'Remove from saved books' : 'Save this book'}" aria-pressed="${!!saved}"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.700-8 11-8 11z"/></svg></button>
-    <div class="binfo"><span class="lvl">${esc(b.level)}</span><h3>${esc(b.title)}</h3><p class="en-title">${esc(b.titleEn)}</p>
-      <p class="meta">${b.chapters.length} chapters · ~${b.minutes} min · ${esc(b.genre)}</p>
-      <div class="bar"><i style="width:${s.pct}%"></i></div><p class="meta small">${s.pct}% read</p>
-      <a class="btn ${resume ? 'primary' : 'gold'} sm" href="#/book/${b.id}">${resume ? 'Continue reading' : s.finished ? 'Read again' : 'Open book'}</a></div></article>`;
+    <button class="heart${saved ? ' on' : ''}" data-act="toggleSaved" data-b="${b.id}" aria-label="${saved ? 'Remove from saved books' : 'Save this book'}" aria-pressed="${!!saved}"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.700-8 11-8 11z"/></svg></button></article>`;
+}
+/* the brass nameplate under each book */
+function bookLabel(b) {
+  const s = Lib.stats(b);
+  return `<a class="blabel" href="#/book/${b.id}"><b>${esc(b.title)}</b><small>${esc(b.titleEn)}</small><div class="bar"><i style="width:${s.pct}%"></i></div><small><span class="lvl">${esc(b.level)}</span>${s.pct}% read · ${b.chapters.length} chapters</small></a>`;
+}
+function shelfHTML(books) {
+  const cols = shelfColsNow = shelfCols(), rows = [];
+  for (let i = 0; i < books.length; i += cols) rows.push(books.slice(i, i + cols));
+  return `<div class="shelf">${rows.map(r => `<div class="bsrow"><div class="bsstage"><div class="bsbooks" style="--cols:${cols}">${r.map(bookCard).join('')}</div><div class="bsplank" aria-hidden="true"></div></div><div class="bslabels" style="--cols:${cols}">${r.map(bookLabel).join('')}</div></div>`).join('')}</div>`;
 }
 
 function renderLibrary() {
@@ -53,7 +61,7 @@ function renderLibrary() {
   if (Lib.tab === 'shelf') {
     main = `${last && !Lib.q && Lib.status === 'all' && Lib.level === 'all' ? `<section class="hero"><div class="hcover">${coverHTML(last)}</div><div class="hinfo"><span class="label">Continue reading</span><h2>${esc(last.title)}</h2><p>Chapter ${lastP.ch + 1}: ${esc(last.chapters[lastP.ch].title)}</p><div class="bar"><i style="width:${Lib.stats(last).pct}%"></i></div><a class="btn primary" href="#/read/${last.id}/${lastP.ch}/${lastPage}">Continue · page ${lastPage + 1}</a></div></section>` : ''}
       ${recent.length && !Lib.q && Lib.status === 'all' && Lib.level === 'all' ? `<section><h2 class="h2">Recently opened</h2><div class="recent">${recent.map(b => `<a class="rcard" href="#/book/${b.id}"><div class="rc">${coverHTML(b)}</div><span>${esc(b.title)}</span></a>`).join('')}</div></section>` : ''}
-      <section><h2 class="h2">The shelf</h2>${books.length ? `<div class="shelf">${books.map(bookCard).join('')}</div>` : `<div class="empty small">${ORNAMENT}<p>${Lib.level !== 'all' && BOOKS.every(b => !levelsOf(b).includes(Lib.level)) ? `There are no ${Lib.level} stories yet.` : 'No stories match your search.'}</p><button class="btn ghost" data-act="clearFilters">Clear filters</button></div>`}</section>`;
+      <section><h2 class="h2">The shelf</h2>${books.length ? shelfHTML(books) : `<div class="empty small">${ORNAMENT}<p>${Lib.level !== 'all' && BOOKS.every(b => !levelsOf(b).includes(Lib.level)) ? `There are no ${Lib.level} stories yet.` : 'No stories match your search.'}</p><button class="btn ghost" data-act="clearFilters">Clear filters</button></div>`}</section>`;
   } else {
     main = `<section><h2 class="h2">Bookmarks</h2>${bms.length ? `<div class="bmlist">${bms.map((m, i) => { const b = Lib.bk(m.book); if (!b) return ''; const pg = Reader.pagesOf(b, m.ch)[m.page]; const s = pg && pg[0][0]; return `<div class="bm"><a href="#/read/${m.book}/${m.ch}/${m.page}"><svg viewBox="0 0 24 40" width="18" height="30"><path d="M2 0h20v38l-10-8-10 8z"/></svg><div><b>${esc(b.title)}</b><span>Chapter ${m.ch + 1} · page ${m.page + 1}</span>${s ? `<em class="es">${esc(s.es)}</em>` : ''}</div></a><button class="iconbtn" data-act="delBm" data-i="${i}" aria-label="Delete bookmark">✕</button></div>`; }).join('')}</div>` : `<div class="empty small">${ORNAMENT}<p>No bookmarks yet. While reading, tap the ribbon in the corner of a page.</p></div>`}</section>`;
   }
@@ -72,6 +80,11 @@ ACT.clearFilters = () => { Lib.q = ''; Lib.level = 'all'; Lib.status = 'all'; re
 ACT.toggleSaved = el => { const id = el.dataset.b; if (ST.saved[id]) delete ST.saved[id]; else { ST.saved[id] = true; sfx('star'); } save(); el.classList.toggle('on'); el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 500); el.setAttribute('aria-pressed', !!ST.saved[id]); if (currentRoute === 'book') renderBook(el.dataset.b); };
 ACT.delBm = el => { ST.bookmarks.splice(+el.dataset.i, 1); save(); renderLibrary(); };
 Routes.library = renderLibrary;
+/* re-cut the shelf rows when the number of columns changes */
+window.addEventListener('resize', () => {
+  if (currentRoute !== 'library' || Lib.tab !== 'shelf' || shelfCols() === shelfColsNow) return;
+  renderLibrary();
+});
 
 /* ── book page ── */
 function renderBook(id) {
