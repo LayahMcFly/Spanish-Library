@@ -583,7 +583,7 @@ const Online = (() => {
     const caret = hadFocus && document.activeElement.selectionStart != null ? document.activeElement.selectionStart : null;
     const html = `<div class="shead"><span class="label">De internet</span><button class="x" data-act="closeSheet" aria-label="Cerrar">✕</button></div>
       ${searched ? '' : `<h2 class="h3">Add a free book from the internet</h2>
-      <p class="small">Free, legal, public-domain books from Open Library and the Internet Archive. English books are translated into Spanish sentence by sentence; books already in Spanish get an English line so you can still check yourself. You can add the author to narrow it down: «Alicia por Lewis Carroll».</p>`}
+      <p class="small">Free, legal, public-domain books from Open Library and the Internet Archive. English books are translated into Spanish sentence by sentence; books already in Spanish get an English line so you can still check yourself. Put the book's name in the first box and its creator in the second; either one on its own works too.</p>`}
       <form class="ao-form" id="aoForm">
         <input class="field" id="aoTitle" type="search" value="${esc(st.title)}" placeholder="Título del libro…" aria-label="Book name" autocomplete="off">
         <input class="field" id="aoAuthor" type="search" value="${esc(st.author)}" placeholder="Autor o creador…" aria-label="Creator name" autocomplete="off">
