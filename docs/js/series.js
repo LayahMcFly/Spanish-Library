@@ -511,8 +511,6 @@ const Series = (() => {
           <a class="btn" href="#/book/${b.id}">Empezar a leer</a>
         </div>
       </div>
-      <div class="nfhead"><h2 class="nfh2">Todas las historias</h2><span class="nfcount">una serie animada por historia</span></div>
-      ${posterRow(id)}
       <p class="nffoot">La historia en vídeo es <a href="#/series/${STORY.book}">La familia del reino de las rosas</a>, con ${book().chapters.length} episodios. Las demás llegarán una por una.</p>
     </section>`);
   }
@@ -589,8 +587,6 @@ const Series = (() => {
           <div class="nfprog" role="img" aria-label="${seen} of ${eps.length} episodes watched"><i style="width:${Math.round(seen / eps.length * 100)}%"></i></div>
           <p class="nfseen">${seen} de ${eps.length} episodios vistos</p>
         </div></div>
-      <div class="nfhead"><h2 class="nfh2">Todas las historias</h2><span class="nfcount">una serie animada por historia</span></div>
-      ${posterRow(STORY.book)}
       ${seen && upNext.length ? `<div class="nfhead"><h2 class="nfh2">A continuación</h2></div>
         <div class="nfrow">${upNext.map(({ ch, i }) => `<a class="nfcard" href="#/series/${STORY.book}/${i}"><div class="nfthumb"><img src="${STORY.bg(shotAt(i, 0).bg)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(sentsOf(i).length)} min</span></div><b>${esc(ch.title)}</b><small>${esc(ch.summary || '')}</small></a>`).join('')}</div>` : ''}
       <div class="nfhead"><h2 class="nfh2">Episodios</h2><span class="nfcount">${eps.length} · un cuestionario al final de cada uno</span></div>
@@ -602,7 +598,7 @@ const Series = (() => {
           <div class="nfbody"><b>${esc(ch.title)}</b><i>${esc(ch.titleEn)}</i><p>${esc(ch.summary || '')}</p></div>
         </a></li>`;
       }).join('')}</ol>
-      <p class="nffoot">Cada historia tendrá su propia serie animada, capítulo a capítulo y con su cuestionario. Toca una en «Todas las historias» para ver su ficha: las que aún no están en vídeo se pueden leer ya.</p>
+      <p class="nffoot">Cada historia tendrá su propia serie animada, capítulo a capítulo y con su cuestionario. Las demás te esperan en <a href="#/series">Todas las series</a>.</p>
     </section>`);
   }
 
