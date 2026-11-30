@@ -355,6 +355,11 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 .nfposter{width:128px;flex:none;text-decoration:none;color:#f3ece5}
 .nfpost{position:relative;border-radius:8px;overflow:hidden}
 .nfpost .cover{border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+/* the little bar above the hero: names the shelf on the home, and the way back on a title page */
+.nfbar{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 16px 8px;color:#fff}
+.nfbar span{font-family:var(--f-head);font-size:1.32rem;font-weight:700}
+.nfbar small{color:#a99f97;font-size:.68rem;text-transform:uppercase;letter-spacing:.13em;font-weight:700}
+.nfback{color:#e6c67f;text-decoration:none;font-weight:700;font-size:.88rem}
 /* a story still waiting for its series: its own cover colours as the backdrop */
 .soonhero{min-height:62vh}
 .soonbg{position:absolute;inset:-12%;z-index:0;transform:scale(1.25);filter:blur(30px) brightness(.5) saturate(1.15)}

@@ -284,7 +284,7 @@ const Series = (() => {
     if (!P.list.length) return go('/series');
     const ch = chOf(P.c), first = shotAt(P.c, 0);
     setMain(`<section class="ep">
-      <div class="epbar"><a class="iconbtn" href="#/series" aria-label="Back to series">‹</a>
+      <div class="epbar"><a class="iconbtn" href="#/series/${STORY.book}" aria-label="Back to the series">‹</a>
         <div class="eptitle"><b>Episodio ${P.c + 1}</b><span>${esc(ch.title)} · ${esc(ch.titleEn)}</span></div>
         <button class="iconbtn" data-act="epSound" aria-label="${P.speakOn ? 'Mute the narration' : 'Turn the narration on'}" aria-pressed="${P.speakOn}">${P.speakOn ? '🔊' : '🔇'}</button></div>
       <div class="epstage epfilm">
@@ -311,7 +311,7 @@ const Series = (() => {
     ST.eps = ST.eps || {}; ST.eps[STORY.book + ':' + P.c] = Date.now(); save();
     const b = book(), ch = chOf(P.c), last = P.c >= b.chapters.length - 1, q = quizOf(P.c);
     setMain(`<section class="ep epend">
-      <div class="epbar"><a class="iconbtn" href="#/series" aria-label="Back to series">‹</a>
+      <div class="epbar"><a class="iconbtn" href="#/series/${STORY.book}" aria-label="Back to the series">‹</a>
         <div class="eptitle"><b>Episodio ${P.c + 1}</b><span>${esc(ch.titleEn)}</span></div><span class="lvl">${mins(P.list.length)} min</span></div>
       <div class="epstage"><img class="epbg" src="${STORY.bg(shotAt(P.c, P.list.length - 1).bg)}" alt=""></div>
       <div class="qcard center">${ORNAMENT}<span class="label">Episodio ${P.c + 1} · fin</span><h1>Fin del episodio</h1>
@@ -321,7 +321,7 @@ const Series = (() => {
           <a class="btn primary big" href="#/quiz/${STORY.book}/${P.c}">${q.done ? 'Retake the quiz' : 'Take the quiz'}</a>
           <a class="btn gold big" href="${last ? '#/library' : `#/series/${STORY.book}/${P.c + 1}`}">${last ? 'Read the book again' : 'Next episode →'}</a>
           <button class="btn ghost" data-act="epReplay">Watch this episode again</button>
-          <a class="btn ghost" href="#/series">All episodes</a></div></div></section>`);
+          <a class="btn ghost" href="#/series/${STORY.book}">All episodes</a></div></div></section>`);
   }
 
   ACT.epPlay = () => { P.playing ? pause() : play(); };
@@ -361,6 +361,7 @@ const Series = (() => {
     const all = BOOKS.filter(x => !x.imported), n = all.findIndex(x => x.id === id) + 1;
     const eps = b.chapters.length;
     setMain(`<section class="series nf">
+      <div class="nfbar"><a class="nfback" href="#/series">‹ Todas las series</a><small>Historia ${n} de ${all.length}</small></div>
       <div class="nfhero soonhero">
         <div class="soonbg" aria-hidden="true">${coverHTML(b)}</div>
         <div class="nfheroin">
@@ -389,8 +390,53 @@ const Series = (() => {
     </section>`);
   }
 
-  /* ───────────── the section: a streaming-style hub for the story ───────────── */
+  /* one episode, as it appears in a row */
+  const epCard = (ch, i) => {
+    const q = quizOf(i), w = watched(i), tag = q.done ? `Quiz ${q.best}%` : w ? 'Visto' : '';
+    return `<a class="nfcard" href="#/series/${STORY.book}/${i}"><div class="nfthumb"><img src="${STORY.bg(shotAt(i, 0).bg)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(sentsOf(i).length)} min</span>${tag ? `<span class="nfscore">${tag}</span>` : ''}</div><b>${esc(ch.title)}</b><small>${esc(ch.titleEn)}</small></a>`;
+  };
+
+  /* ───────────── the section: the home, rows of every story ─────────────
+     This is the shelf you land on, not any one title's page: a featured story,
+     then the posters, then what to watch next, then the episodes of the one
+     series that exists. Tapping a title opens its own page. */
   function render() {
+    stop();
+    const b = book();
+    if (!b) return go('/library');
+    const eps = b.chapters, seen = eps.filter((_, i) => watched(i)).length;
+    const totalMin = mins(eps.reduce((n, _, i) => n + sentsOf(i).length, 0));
+    const resume = seen ? Math.max(0, eps.findIndex((_, i) => !watched(i))) : 0;
+    const upNext = eps.map((ch, i) => ({ ch, i })).filter(x => !watched(x.i)).slice(0, 6);
+    const shelf = BOOKS.filter(x => !x.imported).length;
+    setMain(`<section class="series nf nfhome">
+      <div class="nfbar"><span>Series</span><small>${shelf} historias · 1 en vídeo</small></div>
+      <div class="nfhero"><img src="${STORY.bg(shotAt(resume, 0).bg)}" alt="">
+        <div class="nfheroin">
+          <span class="nfkicker">Destacado · la única serie que ya está en vídeo</span>
+          <h1>${esc(STORY.title)}</h1>
+          <p class="nfen">${esc(STORY.titleEn)}</p>
+          <div class="nfmeta"><span class="nfa">A1–A2</span><span>${eps.length} episodios</span><span>${totalMin} min</span><span>Español lento</span><span>Subtítulos</span></div>
+          <p class="nfdesc">${esc(b.desc)}</p>
+          <div class="nfbtns">
+            <a class="nfplay" href="#/series/${STORY.book}/${resume}"><span aria-hidden="true">▶</span>${seen ? 'Seguir viendo' : 'Reproducir'} <small>Episodio ${resume + 1}</small></a>
+            <a class="nfghost" href="#/series/${STORY.book}">Ver la serie</a>
+          </div>
+          <div class="nfprog" role="img" aria-label="${seen} of ${eps.length} episodes watched"><i style="width:${Math.round(seen / eps.length * 100)}%"></i></div>
+          <p class="nfseen">${seen} de ${eps.length} episodios vistos</p>
+        </div></div>
+      <div class="nfhead"><h2 class="nfh2">Series</h2><span class="nfcount">1 en vídeo · ${shelf - 1} en preparación</span></div>
+      ${posterRow(null)}
+      ${seen && upNext.length ? `<div class="nfhead"><h2 class="nfh2">A continuación</h2><span class="nfcount">Episodio ${upNext[0].i + 1}</span></div>
+        <div class="nfrow">${upNext.map(x => epCard(x.ch, x.i)).join('')}</div>` : ''}
+      <div class="nfhead"><h2 class="nfh2">Episodios</h2><span class="nfcount">${esc(STORY.title)}</span></div>
+      <div class="nfrow">${eps.map((ch, i) => epCard(ch, i)).join('')}</div>
+      <p class="nffoot">Una serie ya está en vídeo; las demás historias se pueden leer hoy y tendrán su serie capítulo a capítulo. Toca un póster para abrir su ficha.</p>
+    </section>`);
+  }
+
+  /* ───────────── the title page of the story that is already in video ───────────── */
+  function title() {
     stop();
     const b = book();
     if (!b) return go('/library');
@@ -400,6 +446,7 @@ const Series = (() => {
     const resume = seen ? nextIdx : 0;
     const upNext = eps.map((ch, i) => ({ ch, i })).filter(x => !watched(x.i) && x.i > resume).slice(0, 4);
     setMain(`<section class="series nf">
+      <div class="nfbar"><a class="nfback" href="#/series">‹ Todas las series</a><small>Historia 1 de ${BOOKS.filter(b => !b.imported).length}</small></div>
       <div class="nfhero"><img src="${STORY.bg(shotAt(resume, 0).bg)}" alt="">
         <div class="nfheroin">
           <span class="nfkicker">Serie original · Historia 1 de ${BOOKS.filter(b => !b.imported).length} · Slow Spanish</span>
@@ -410,6 +457,7 @@ const Series = (() => {
           <div class="nfbtns">
             <a class="nfplay" href="#/series/${STORY.book}/${resume}"><span aria-hidden="true">▶</span>${seen ? 'Seguir viendo' : 'Reproducir'} <small>Episodio ${resume + 1}</small></a>
             <a class="nfghost" href="#/book/${STORY.book}">Leer el libro</a>
+            <a class="nfghost" href="#/series">Todas las series</a>
           </div>
           <div class="nfprog" role="img" aria-label="${seen} of ${eps.length} episodes watched"><i style="width:${Math.round(seen / eps.length * 100)}%"></i></div>
           <p class="nfseen">${seen} de ${eps.length} episodios vistos</p>
@@ -432,8 +480,11 @@ const Series = (() => {
   }
 
   /* one entry point for the tab: the hub, the player, or a story's title page */
-  const page = (id, c) => (id === STORY.book ? episode(id, c) : soon(id));
+  const page = (id, c) => {
+    if (id !== STORY.book) return soon(id);
+    return c === undefined || c === '' || c === null ? title() : episode(id, +c || 0);
+  };
 
-  return { render, episode, soon, page, stop };
+  return { render, title, episode, soon, page, stop };
 })();
-Routes.series = (b, c) => (b ? Series.page(b, +c || 0) : Series.render());
+Routes.series = (b, c) => (b ? Series.page(b, c) : Series.render());
