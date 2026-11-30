@@ -60,44 +60,51 @@ const Shelf3D = (() => {
     g.fillStyle = shade; g.fillRect(0, 0, W, H);
     /* gold rules above and below the lettering */
     g.fillStyle = 'rgba(236,205,132,.9)';
-    g.fillRect(30, 30, W - 60, 3); g.fillRect(30, 38, W - 60, 1.5);
-    g.fillRect(30, H - 46, W - 60, 1.5); g.fillRect(30, H - 40, W - 60, 3);
+    g.fillRect(30, 26, W - 60, 3); g.fillRect(30, 34, W - 60, 1.5);
+    g.fillRect(30, H - 36, W - 60, 1.5); g.fillRect(30, H - 30, W - 60, 3);
 
-    /* Spanish title, then the English one in smaller italics, shrunk to fit the spine */
+    /* The title gets as much of the spine as it can: big type running down the book, letters
+       narrowed a little so long titles stay large instead of shrinking to a whisper. The English
+       line is only added when the Spanish title can still be big with it there. */
     let title = book.title || '', sub = book.titleEn || '';
+    const COND = 0.86, START = 44, END = H - 112, avail = END - START;
     const font = (size, weight) => `${weight} ${size}px ${SERIF}`;
     const measure = (txt, size, weight) => { g.font = font(size, weight); return g.measureText(txt).width; };
-    const avail = H - 176;
-    let s1 = 44, s2 = 23;
-    const total = () => measure(title, s1, '700') + (sub ? 30 + measure(sub, s2, 'italic 400') : 0);
-    if (total() > avail) { const k = avail / total(); s1 = Math.max(19, s1 * k); s2 = Math.max(14, s2 * k); }
-    if (total() > avail) {
-      sub = '';
-      const w1 = measure(title, s1, '700');
-      if (w1 > avail) s1 = Math.max(14, s1 * avail / w1);
+    const fitSize = (txt, base, weight) => {
+      const w = measure(txt, base, weight) * COND;
+      return w <= avail ? base : Math.max(15, base * avail / w);
+    };
+    let s1 = fitSize(title, 76, '700'), s2 = 0;
+    if (sub) {
+      const room = avail - measure(title, s1, '700') * COND - 36;
+      if (room >= measure(sub, 34, 'italic 400') * COND) s2 = 34;
+      else if (room >= measure(sub, 24, 'italic 400') * COND) s2 = 24;
+      else sub = '';                       // the title wins the space
     }
-    if (measure(title, s1, '700') > avail) {
-      while (title.length > 4 && measure(title + '…', s1, '700') > avail) title = title.slice(0, -1);
+    if (measure(title, s1, '700') * COND > avail) {
+      while (title.length > 4 && measure(title + '…', s1, '700') * COND > avail) title = title.slice(0, -1);
       title += '…';
     }
     g.save();
-    g.translate(W / 2, 54);
+    g.translate(W / 2, START);
     g.rotate(Math.PI / 2);                  // spine lettering runs down the book, as on a real shelf
+    g.scale(COND, 1);
     g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.font = font(s1, '700'); g.fillStyle = '#f8ecd6';
+    g.shadowColor = 'rgba(30,8,14,.5)'; g.shadowBlur = 4;   // keeps the type readable on pale spines
+    g.font = font(s1, '700'); g.fillStyle = '#fbf1dc';
     g.fillText(title, 0, 0);
     if (sub) {
-      g.font = font(s2, 'italic 400'); g.fillStyle = 'rgba(247,229,191,.75)';
-      g.fillText(sub, measure(title, s1, '700') + 30, 0);
+      g.font = font(s2, 'italic 400'); g.fillStyle = 'rgba(248,233,201,.85)';
+      g.fillText(sub, measure(title, s1, '700') + 36 / COND, 0);
     }
     g.restore();
 
     /* the level, in a little printed badge at the foot of the spine */
-    const by = H - 118;
-    g.fillStyle = 'rgba(248,232,198,.12)'; roundRect(g, 54, by, W - 108, 44, 9); g.fill();
-    g.strokeStyle = 'rgba(236,205,132,.55)'; g.lineWidth = 1.5; roundRect(g, 54, by, W - 108, 44, 9); g.stroke();
-    g.fillStyle = '#f3e2bd'; g.font = font(26, '700'); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(book.level || '', W / 2, by + 23);
+    const by = H - 100;                                  // clear of the shelf lip, so the level shows
+    g.fillStyle = 'rgba(248,232,198,.12)'; roundRect(g, 54, by, W - 108, 36, 9); g.fill();
+    g.strokeStyle = 'rgba(236,205,132,.55)'; g.lineWidth = 1.5; roundRect(g, 54, by, W - 108, 36, 9); g.stroke();
+    g.fillStyle = '#f3e2bd'; g.font = font(24, '700'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(book.level || '', W / 2, by + 18);
 
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
