@@ -164,13 +164,36 @@ const Series = (() => {
   /* leaving the section silences the narration, so it never talks over another screen */
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/series')) stop(); });
 
-  /* the mouth only moves while the voice is actually speaking, and it is the character
-     standing in for the current line who moves it */
+  /* who a line belongs to: the first person it names, and only that one mouths it.
+     A line about the king is the king's, even when the queen is the one on the left. */
+  const WHO = {
+    isabella: ['isabella', 'reina', 'reinas', 'madre', 'mama'],
+    alejandro: ['alejandro', 'rey', 'reyes', 'padre', 'papa'],
+    emilia: ['emilia', 'nina', 'hermana', 'muchacha'],
+    lucas: ['lucas', 'nino', 'hermano', 'muchacho'],
+    ricardo: ['ricardo', 'duque', 'primo']
+  };
+  const plain = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function speakerFor(text) {
+    const ids = ((P.shot && P.shot.cast) || []).map(c => c[0]);
+    if (!ids.length) return null;
+    const t = plain(text);
+    let best = null, bestAt = Infinity;
+    ids.forEach(id => (WHO[id] || [id]).forEach(w => {
+      const m = t.match(new RegExp('(^|[^a-z])' + w + '($|[^a-z])'));
+      if (m && m.index < bestAt) { bestAt = m.index; best = id; }
+    }));
+    return best || ids[0];
+  }
+
+  /* the mouth only moves while the voice is actually speaking, and only on the character
+     the line belongs to; everyone else stands still and listens */
   function mouth(on) {
-    const cast = (P.shot && P.shot.cast) || [];
     $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
-    if (!on || !cast.length) return;
-    const el = $(`.epcast .actor[data-id="${cast[P.i % cast.length][0]}"]`);
+    if (!on) return;
+    const who = speakerFor(P.text);
+    if (!who) return;
+    const el = $(`.epcast .actor[data-id="${who}"]`);
     if (el) el.classList.add('talking');
   }
 
@@ -227,6 +250,7 @@ const Series = (() => {
     const s = P.list[P.i]; if (!s) return;
     const big = $('#epBig'), second = $('#epSecond');
     if (!big) return;
+    P.text = s.es;
     applyScene();
     big.textContent = S.lang === 'en' ? s.en : s.es;
     second.textContent = S.lang === 'en' ? s.es : s.en;
