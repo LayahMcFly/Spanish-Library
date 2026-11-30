@@ -31,13 +31,90 @@ const Shelf3D = (() => {
     return lib;
   }
 
-  /* deterministic little variations so every book has its own height, width and angle */
-  function vibe(s) {
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return [
-      ((h >>> 8) & 255) / 255, ((h >>> 16) & 255) / 255, ((h >>> 24) & 255) / 255
-    ];
+  const SERIF = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
+
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  /* the spine of a book: its title printed down a coloured strip, gold rules and a level badge */
+  function spineTexture(THREE, book, color) {
+    const W = 256, H = 548;                 // ~ the thickness/height of a book, so letters are not stretched
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#' + new THREE.Color(color).getHexString();
+    g.fillRect(0, 0, W, H);
+    /* a rounded spine catches the light down its middle and darkens at both edges */
+    const shade = g.createLinearGradient(0, 0, W, 0);
+    shade.addColorStop(0, 'rgba(0,0,0,.5)');
+    shade.addColorStop(.15, 'rgba(255,255,255,.12)');
+    shade.addColorStop(.5, 'rgba(255,255,255,.04)');
+    shade.addColorStop(.85, 'rgba(0,0,0,.18)');
+    shade.addColorStop(1, 'rgba(0,0,0,.55)');
+    g.fillStyle = shade; g.fillRect(0, 0, W, H);
+    /* gold rules above and below the lettering */
+    g.fillStyle = 'rgba(236,205,132,.9)';
+    g.fillRect(30, 30, W - 60, 3); g.fillRect(30, 38, W - 60, 1.5);
+    g.fillRect(30, H - 46, W - 60, 1.5); g.fillRect(30, H - 40, W - 60, 3);
+
+    /* Spanish title, then the English one in smaller italics, shrunk to fit the spine */
+    let title = book.title || '', sub = book.titleEn || '';
+    const font = (size, weight) => `${weight} ${size}px ${SERIF}`;
+    const measure = (txt, size, weight) => { g.font = font(size, weight); return g.measureText(txt).width; };
+    const avail = H - 176;
+    let s1 = 44, s2 = 23;
+    const total = () => measure(title, s1, '700') + (sub ? 30 + measure(sub, s2, 'italic 400') : 0);
+    if (total() > avail) { const k = avail / total(); s1 = Math.max(19, s1 * k); s2 = Math.max(14, s2 * k); }
+    if (total() > avail) {
+      sub = '';
+      const w1 = measure(title, s1, '700');
+      if (w1 > avail) s1 = Math.max(14, s1 * avail / w1);
+    }
+    if (measure(title, s1, '700') > avail) {
+      while (title.length > 4 && measure(title + '…', s1, '700') > avail) title = title.slice(0, -1);
+      title += '…';
+    }
+    g.save();
+    g.translate(W / 2, 54);
+    g.rotate(Math.PI / 2);                  // spine lettering runs down the book, as on a real shelf
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = font(s1, '700'); g.fillStyle = '#f8ecd6';
+    g.fillText(title, 0, 0);
+    if (sub) {
+      g.font = font(s2, 'italic 400'); g.fillStyle = 'rgba(247,229,191,.75)';
+      g.fillText(sub, measure(title, s1, '700') + 30, 0);
+    }
+    g.restore();
+
+    /* the level, in a little printed badge at the foot of the spine */
+    const by = H - 118;
+    g.fillStyle = 'rgba(248,232,198,.12)'; roundRect(g, 54, by, W - 108, 44, 9); g.fill();
+    g.strokeStyle = 'rgba(236,205,132,.55)'; g.lineWidth = 1.5; roundRect(g, 54, by, W - 108, 44, 9); g.stroke();
+    g.fillStyle = '#f3e2bd'; g.font = font(26, '700'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(book.level || '', W / 2, by + 23);
+
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+
+  /* the cream page block seen on the top and fore-edges of a book */
+  function pagesTexture(THREE) {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#f2e4c9'; g.fillRect(0, 0, 64, 64);
+    g.strokeStyle = 'rgba(150,120,82,.32)'; g.lineWidth = 1;
+    for (let y = 1.5; y < 64; y += 3) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
   }
 
   /* the SVG cover -> canvas -> texture */
@@ -103,6 +180,7 @@ const Shelf3D = (() => {
 
   function release() {
     seq++;
+    if (current && current.stop) { try { current.stop(); } catch (e) { /* ignore */ } }
     disposeInstance(current);
     current = null;
   }
@@ -181,51 +259,50 @@ const Shelf3D = (() => {
 
     /* shelf tops measured from the model (metres, origin at the floor) */
     const SHELVES = [0.108, 0.392, 0.672, 0.960, 1.277, 1.663];
-    const SPINES = [0x6e1f3a, 0x8a3550, 0x4a3d66, 0x8f6f22, 0x23506e, 0x3f5c45];
+    const SPINES = [0x6e1f3a, 0x3f5c45, 0x4a3d66, 0x8f6f22, 0x23506e, 0x8a3550,
+                    0x5c2b3c, 0x2f5548, 0x6b3f6e, 0x7a5426, 0x2c4a63, 0x87303f];
 
-    const pageMat = new THREE.MeshStandardMaterial({ color: 0xf6ead2, roughness: 0.9, metalness: 0 });
+    /* one size for every book, so the rows line up: tops level, spines flush with the front of the
+       board, covers turned sideways into the shelf. Turn a book round and its cover faces you. */
+    const BOOK_H = 0.243, BOOK_T = 0.128, BOOK_D = 0.205, FRONT = 0.225, GAP = 0.008;
+    const pageMat = new THREE.MeshStandardMaterial({ map: pagesTexture(THREE), roughness: 0.9, metalness: 0 });
     const booksGroup = new THREE.Group();
     const meshes = [];
-    const textures = await Promise.all(books.map(b => coverTexture(THREE, COVERS[b.cover] || COVERS.castle)));
-    if (dead()) { textures.forEach(t => t && t.dispose()); disposeInstance({ scene, renderer, env }); return; }
+    const covers = await Promise.all(books.map(b => coverTexture(THREE, COVERS[b.cover] || COVERS.castle)));
+    if (dead()) { covers.forEach(t => t && t.dispose()); disposeInstance({ scene, renderer, env }); return; }
 
     /* books spread over the shelves from the bottom up: 3, 3, 2, 2, 2 — the top shelf is left
        clear, the way a real bookcase looks when it is still being filled. */
-    const PLAN = [3, 3, 2, 2, 2], GAP = 0.024;
-    const shape = books.map(b => {
-      const [r1, r2, r3] = vibe(b.id);
-      return { h: 0.238 + r1 * 0.014, w: 0, yaw: (r3 - 0.5) * 0.035, r2 };
-    });
+    const PLAN = [3, 3, 2, 2, 2];
     let next = 0;
     PLAN.forEach((count, shelf) => {
       const idx = [];
       for (let k = 0; k < count && next < books.length; k++) idx.push(next++);
       if (!idx.length) return;
-      const clear = (SHELVES[shelf + 1] || 2.063) - SHELVES[shelf];
-      idx.forEach(i => { shape[i].h = Math.min(shape[i].h, clear - 0.028); shape[i].w = shape[i].h * 0.715 * (0.98 + shape[i].r2 * 0.04); });
-      const total = idx.reduce((n, i) => n + shape[i].w, 0) + GAP * (idx.length - 1);
+      const rowW = idx.length * BOOK_T + (idx.length - 1) * GAP;
       /* a soft contact shadow so the books sit on the board instead of floating above it */
       const pad = new THREE.Mesh(
-        new THREE.PlaneGeometry(total + 0.12, 0.17),
-        new THREE.MeshBasicMaterial({ map: shTex, transparent: true, opacity: 0.6, depthWrite: false })
+        new THREE.PlaneGeometry(rowW + 0.10, 0.16),
+        new THREE.MeshBasicMaterial({ map: shTex, transparent: true, opacity: 0.55, depthWrite: false })
       );
       pad.rotation.x = -Math.PI / 2;
-      pad.position.set(0, SHELVES[shelf] + 0.0016, 0.19);
+      pad.position.set(0, SHELVES[shelf] + 0.0016, FRONT - BOOK_D / 2);
       booksGroup.add(pad);
-      let cursor = -total / 2;
+      let cursor = -rowW / 2;
       idx.forEach(i => {
-        const { h, w, yaw } = shape[i];
         const b = books[i];
-        const spine = new THREE.MeshStandardMaterial({ color: SPINES[i % SPINES.length], roughness: 0.72, metalness: 0.02 });
-        const face = new THREE.MeshStandardMaterial({ map: textures[i], roughness: 0.5, metalness: 0.03 });
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.034), [spine, spine, spine, spine, face, spine]);
-        mesh.position.set(cursor + w / 2, SHELVES[shelf] + h / 2, 0.19);
-        mesh.rotation.y = yaw;
+        const colour = SPINES[i % SPINES.length];
+        const back = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8, metalness: 0.02 });
+        const spineMat = new THREE.MeshStandardMaterial({ map: spineTexture(THREE, b, colour), roughness: 0.62, metalness: 0.03 });
+        const coverMat = new THREE.MeshStandardMaterial({ map: covers[i], roughness: 0.5, metalness: 0.03 });
+        /* +x cover · -x back · top and bottom pages · +z spine · -z fore-edge */
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(BOOK_T, BOOK_H, BOOK_D), [coverMat, back, pageMat, pageMat, spineMat, pageMat]);
+        mesh.position.set(cursor + BOOK_T / 2, SHELVES[shelf] + BOOK_H / 2, FRONT - BOOK_D / 2);
         mesh.castShadow = true; mesh.receiveShadow = true;
-        mesh.userData.bookId = b.id;
+        mesh.userData = { bookId: b.id, pull: 0, target: 0, base: mesh.position.clone() };
         booksGroup.add(mesh);
         meshes.push(mesh);
-        cursor += w + GAP;
+        cursor += BOOK_T + GAP;
       });
     });
     scene.add(booksGroup);
@@ -237,8 +314,8 @@ const Shelf3D = (() => {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       const t = Math.tan(camera.fov * Math.PI / 360);
-      const rh = 2.16 / (2 * t);
-      const rw = 1.9 / (2 * t * Math.max(camera.aspect, 0.4));
+      const rh = 2.10 / (2 * t);
+      const rw = 1.68 / (2 * t * Math.max(camera.aspect, 0.4));
       view.radius = Math.max(rh, rw) * 1.03;
       camera.updateProjectionMatrix();
       place();
@@ -250,8 +327,19 @@ const Shelf3D = (() => {
     }
     const draw = () => renderer.render(scene, camera);
 
-    /* drag to look around; a tap (almost no movement) opens the book under the finger */
-    let down = null, dragging = false, moved = 0, hoverId = null;
+    /* drag the shelf to look around; drag a book down (or tap it) to slide it out; off the shelf it
+       rises to a display spot in front of the case, where its cover can be read and pressed */
+    const OUT = { x: 0.274, y: 1.54, z: 1.95 }, PULL_TURN = 1.44;
+    function setPull(mesh, t) {
+      const u = mesh.userData;
+      mesh.position.set(
+        u.base.x + (OUT.x - u.base.x) * t,
+        u.base.y + (OUT.y - u.base.y) * t,
+        u.base.z + (OUT.z - u.base.z) * t
+      );
+      mesh.rotation.y = -t * PULL_TURN;      // turn the cover towards whoever is looking
+    }
+    let out = null, down = null, mode = null, moved = 0, hoverId = null, loopOn = false, stopped = false;
     const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
     function pick(e) {
       const r = renderer.domElement.getBoundingClientRect();
@@ -259,46 +347,99 @@ const Shelf3D = (() => {
       ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ptr, camera);
       const hit = ray.intersectObjects(meshes, false)[0];
-      return hit ? hit.object.userData.bookId : null;
+      return hit ? hit.object : null;
+    }
+    /* ease every book towards its target, then stop drawing until something moves again */
+    function tick() {
+      if (stopped) return;
+      let busy = false;
+      for (const m of meshes) {
+        const u = m.userData;
+        if (u.pull === u.target) continue;
+        u.pull += (u.target - u.pull) * 0.2;
+        if (Math.abs(u.target - u.pull) < 0.004) u.pull = u.target;
+        setPull(m, u.pull);
+        busy = true;
+      }
+      draw();
+      if (busy) requestAnimationFrame(tick); else loopOn = false;
+    }
+    function sendTo(mesh, t) {
+      mesh.userData.target = t;
+      if (!loopOn) { loopOn = true; requestAnimationFrame(tick); }
     }
     const el = renderer.domElement;
     el.addEventListener('pointerdown', e => {
-      down = { x: e.clientX, y: e.clientY, id: e.pointerId };
-      dragging = true; moved = 0;
+      down = { x: e.clientX, y: e.clientY };
+      moved = 0;
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       el.classList.add('grabbing');
+      const hit = pick(e);
+      if (hit) {
+        mode = 'book';
+        if (out && out !== hit) sendTo(out, 0);
+        out = hit;
+        el.classList.add('over-book');
+      } else {
+        mode = 'orbit';
+        if (out) { const b = out; out = null; sendTo(b, 0); }
+      }
     });
     el.addEventListener('pointermove', e => {
-      if (!dragging) {
-        const id = pick(e);
+      if (!down) {
+        const hit = pick(e);
+        const id = hit ? hit.userData.bookId : null;
         if (id !== hoverId) { hoverId = id; el.classList.toggle('over-book', !!id); }
         return;
       }
       const dx = e.clientX - down.x, dy = e.clientY - down.y;
       down.x = e.clientX; down.y = e.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
-      view.theta = clamp(view.theta - dx * 0.006, -0.85, 0.85);
-      view.phi = clamp(view.phi - dy * 0.004, 1.02, 1.56);
-      place(); draw();
+      if (mode === 'orbit') {
+        view.theta = clamp(view.theta - dx * 0.006, -0.85, 0.85);
+        view.phi = clamp(view.phi - dy * 0.004, 1.02, 1.56);
+        place(); draw();
+        return;
+      }
+      if (mode === 'book' && out) {
+        /* every move adds to the pull already shown, so a slow drag still slides the book out */
+        const t = clamp(out.userData.pull + (dy + Math.abs(dx) * 0.5) / 190, 0, 1);
+        out.userData.pull = out.userData.target = t;
+        setPull(out, t);
+        draw();
+      }
     });
     function end(e) {
-      if (!dragging) return;
-      dragging = false;
+      if (!down) return;
+      const travelled = moved, book = out;
+      down = null; mode = null;
       el.classList.remove('grabbing');
       try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      if (moved < 8) {
-        const id = pick(e);
-        if (id && typeof open === 'function') open(id);
+      if (!book) return;
+      if (travelled < 8) {
+        /* a tap: take a shelved book out, or open one that is already out */
+        if (book.userData.target > 0.5) { if (typeof open === 'function') open(book.userData.bookId); }
+        else sendTo(book, 1);
+      } else {
+        const stay = book.userData.pull > 0.42;
+        sendTo(book, stay ? 1 : 0);
+        if (!stay) out = null;
       }
     }
     el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', () => { dragging = false; el.classList.remove('grabbing'); });
-    el.addEventListener('pointerleave', () => { if (!dragging) { hoverId = null; el.classList.remove('over-book'); } });
+    el.addEventListener('pointercancel', e => {
+      if (!down) return;
+      down = null; mode = null;
+      el.classList.remove('grabbing');
+      try { el.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (out) { const stay = out.userData.pull > 0.42; sendTo(out, stay ? 1 : 0); if (!stay) out = null; }
+    });
+    el.addEventListener('pointerleave', () => { if (!down) { hoverId = null; el.classList.remove('over-book'); } });
 
     const ro = new ResizeObserver(() => { if (document.body.contains(stage)) { fit(); draw(); } });
     ro.observe(stage);
 
-    current = { renderer, scene, ro, env };
+    current = { renderer, scene, ro, env, stop: () => { stopped = true; } };
     fit(); draw();
     stage.classList.remove('loading');
     /* reveal when the model is actually on screen, not before */

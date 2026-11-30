@@ -44,7 +44,7 @@ function bookLabels(books, cls) {
 }
 /* the 3D bookcase: a canvas you drag, plus the same books as real links underneath */
 function shelf3dHTML(books) {
-  return `<div class="shelf3d" data-s3d><div class="s3d-stage loading" data-s3d-stage aria-hidden="true"></div><p class="s3d-hint">Drag to look around · tap a book to open it</p>${bookLabels(books, 's3d-labels')}</div>`;
+  return `<div class="shelf3d" data-s3d><div class="s3d-stage loading" data-s3d-stage aria-hidden="true"></div><p class="s3d-hint">Drag to look around · tap a spine to take the book out · tap its cover to open it</p>${bookLabels(books, 's3d-labels')}</div>`;
 }
 
 function renderLibrary() {
@@ -173,7 +173,7 @@ const Controls = {
     sound: { type: 'toggle', label: 'Sound effects' },
     rate: { type: 'range', label: 'Spanish audio speed', min: 0.4, max: 1.2, step: 0.05, unit: '×' },
     level: { type: 'seg', label: 'My Spanish level', opts: [['all', 'All'], ...LEVELS.map(l => [l, l])], sub: 'Set automatically by the Level test in the Tutor. Only A1 and A2 stories exist so far.' },
-    shelf3d: { type: 'toggle', label: '3D bookshelf', sub: 'A real bookcase you can drag to look around. Turn it off on older phones or to save data.' }
+    shelf3d: { type: 'toggle', label: '3D bookshelf', sub: 'A real bookcase: drag to look around, take a book off the shelf and open it. Turn it off on older phones or to save data.' }
   },
   html(keys) {
     return keys.map(k => {

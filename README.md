@@ -67,6 +67,8 @@ To add a book, copy the pattern in `www/data/book3.js` (each line is `Spanish ##
 | `GLTFLoader.js`, `BufferGeometryUtils.js` | three.js examples, with their imports pointed at the local three build | MIT |
 | `bookshelf.glb` | [Poly Haven](https://polyhaven.com/a/wooden_bookshelf_worn) "Wooden Bookshelf Worn", textures resized to 512 px and packed into one GLB | CC0 |
 
+The books stand in a row with their spines out, each spine printed with the title, the English title and the level. Tap a spine (or drag a book downwards) to pull the book off the shelf; it turns to show its front cover, and tapping the cover opens it. Tapping elsewhere on the shelf slides the book back.
+
 The 3D shelf only runs when the device reports enough memory and CPU cores and has WebGL; otherwise, and whenever you search or filter, the flat CSS shelf is used. Turning it off is in Settings → Library.
 
 ## Known limits
