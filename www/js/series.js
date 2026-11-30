@@ -345,6 +345,50 @@ const Series = (() => {
   };
   ACT.epReplay = () => episode(STORY.book, P.c);
 
+  /* posters of every story in the library: the one in video, and the ones still being drawn */
+  const posterRow = cur => `<div class="nfrow nfposters">${BOOKS.filter(b => !b.imported).map(b => {
+    const here = b.id === cur, live = b.id === STORY.book;
+    return `<a class="nfposter" href="#/series/${b.id}"${here ? ' aria-current="page"' : ''}>
+      <div class="nfpost">${coverHTML(b)}<span class="${live ? 'nfnow' : 'nfsoon'}">${live ? 'En vídeo' : 'Pronto'}</span></div>
+      <b>${esc(b.title)}</b><small>${esc(b.titleEn)} · ${esc(b.level)}</small></a>`;
+  }).join('')}</div>`;
+
+  /* a story whose animated series does not exist yet: its own title page, and the way to read it */
+  function soon(id) {
+    stop();
+    const b = BOOKS.find(x => x.id === id);
+    if (!b) return go('/library');
+    const all = BOOKS.filter(x => !x.imported), n = all.findIndex(x => x.id === id) + 1;
+    const eps = b.chapters.length;
+    setMain(`<section class="series nf">
+      <div class="nfhero soonhero">
+        <div class="soonbg" aria-hidden="true">${coverHTML(b)}</div>
+        <div class="nfheroin">
+          <span class="nfkicker">Historia ${n} de ${all.length} · serie animada en preparación</span>
+          <h1>${esc(b.title)}</h1>
+          <p class="nfen">${esc(b.titleEn)}</p>
+          <div class="nfmeta"><span class="nfa">${esc(b.level)}</span><span>${eps} capítulos</span><span>Voz y animación · pronto</span></div>
+          <p class="nfdesc">${esc(b.desc)}</p>
+          <div class="nfbtns">
+            <a class="nfplay" href="#/book/${b.id}"><span aria-hidden="true">▶</span>Leer el libro</a>
+            <a class="nfghost" href="#/series">Todas las series</a>
+          </div>
+        </div></div>
+      <div class="soonnote">
+        <div class="sooncover">${coverHTML(b)}</div>
+        <div>
+          <span class="nfkicker">Próximamente</span>
+          <h2>Su serie animada</h2>
+          <p>Cada capítulo será un episodio: la narración lenta, los personajes animados y el cuestionario al final. Mientras se dibuja, el libro completo —${eps} capítulos con vocabulario y cuestionario— ya está listo para leer.</p>
+          <a class="btn" href="#/book/${b.id}">Empezar a leer</a>
+        </div>
+      </div>
+      <div class="nfhead"><h2 class="nfh2">Todas las historias</h2><span class="nfcount">una serie animada por historia</span></div>
+      ${posterRow(id)}
+      <p class="nffoot">La historia en vídeo es <a href="#/series/${STORY.book}">La familia del reino de las rosas</a>, con ${book().chapters.length} episodios. Las demás llegarán una por una.</p>
+    </section>`);
+  }
+
   /* ───────────── the section: a streaming-style hub for the story ───────────── */
   function render() {
     stop();
@@ -358,18 +402,20 @@ const Series = (() => {
     setMain(`<section class="series nf">
       <div class="nfhero"><img src="${STORY.bg(shotAt(resume, 0).bg)}" alt="">
         <div class="nfheroin">
-          <span class="nfkicker">Serie original · Slow Spanish</span>
+          <span class="nfkicker">Serie original · Historia 1 de ${BOOKS.filter(b => !b.imported).length} · Slow Spanish</span>
           <h1>${esc(STORY.title)}</h1>
           <p class="nfen">${esc(STORY.titleEn)}</p>
           <div class="nfmeta"><span class="nfa">A1–A2</span><span>${eps.length} episodios</span><span>${totalMin} min</span><span>Español lento</span><span>Subtítulos</span></div>
           <p class="nfdesc">${esc(b.desc)}</p>
           <div class="nfbtns">
             <a class="nfplay" href="#/series/${STORY.book}/${resume}"><span aria-hidden="true">▶</span>${seen ? 'Seguir viendo' : 'Reproducir'} <small>Episodio ${resume + 1}</small></a>
-            <a class="nfghost" href="#/library">Leer el libro</a>
+            <a class="nfghost" href="#/book/${STORY.book}">Leer el libro</a>
           </div>
           <div class="nfprog" role="img" aria-label="${seen} of ${eps.length} episodes watched"><i style="width:${Math.round(seen / eps.length * 100)}%"></i></div>
           <p class="nfseen">${seen} de ${eps.length} episodios vistos</p>
         </div></div>
+      <div class="nfhead"><h2 class="nfh2">Todas las historias</h2><span class="nfcount">una serie animada por historia</span></div>
+      ${posterRow(STORY.book)}
       ${seen && upNext.length ? `<div class="nfhead"><h2 class="nfh2">A continuación</h2></div>
         <div class="nfrow">${upNext.map(({ ch, i }) => `<a class="nfcard" href="#/series/${STORY.book}/${i}"><div class="nfthumb"><img src="${STORY.bg(shotAt(i, 0).bg)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(sentsOf(i).length)} min</span></div><b>${esc(ch.title)}</b><small>${esc(ch.summary || '')}</small></a>`).join('')}</div>` : ''}
       <div class="nfhead"><h2 class="nfh2">Episodios</h2><span class="nfcount">${eps.length} · un cuestionario al final de cada uno</span></div>
@@ -381,10 +427,13 @@ const Series = (() => {
           <div class="nfbody"><b>${esc(ch.title)}</b><i>${esc(ch.titleEn)}</i><p>${esc(ch.summary || '')}</p></div>
         </a></li>`;
       }).join('')}</ol>
-      <p class="nffoot">Cada episodio es un capítulo de la historia, con la narración lenta y la línea en inglés debajo. Al terminar, el cuestionario del capítulo desbloquea el siguiente.</p>
+      <p class="nffoot">Cada historia tendrá su propia serie animada, capítulo a capítulo y con su cuestionario. Toca una en «Todas las historias» para ver su ficha: las que aún no están en vídeo se pueden leer ya.</p>
     </section>`);
   }
 
-  return { render, episode, stop };
+  /* one entry point for the tab: the hub, the player, or a story's title page */
+  const page = (id, c) => (id === STORY.book ? episode(id, c) : soon(id));
+
+  return { render, episode, soon, page, stop };
 })();
-Routes.series = (b, c) => (b ? Series.episode(b, +c || 0) : Series.render());
+Routes.series = (b, c) => (b ? Series.page(b, +c || 0) : Series.render());

@@ -350,6 +350,28 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 .nfbody i{display:block;font-style:normal;color:#a99f97;font-size:.8rem;margin-top:2px}
 .nfbody p{margin:6px 0 0;color:#cfc4bb;font-size:.9rem;line-height:1.45}
 .nffoot{padding:22px 16px 0;color:#9c918a;font-size:.78rem;line-height:1.5}
+/* posters of the other stories, the ones whose series are still being made */
+.nfposters{padding-top:6px;padding-bottom:10px}
+.nfposter{width:128px;flex:none;text-decoration:none;color:#f3ece5}
+.nfpost{position:relative;border-radius:8px;overflow:hidden}
+.nfpost .cover{border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+/* a story still waiting for its series: its own cover colours as the backdrop */
+.soonhero{min-height:62vh}
+.soonbg{position:absolute;inset:-12%;z-index:0;transform:scale(1.25);filter:blur(30px) brightness(.5) saturate(1.15)}
+.soonbg .cover{width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
+.soonnote{display:flex;gap:14px;align-items:flex-start;margin:18px 16px 0;padding:16px;border:1px solid rgba(230,198,127,.28);border-radius:10px;background:rgba(255,255,255,.04)}
+.sooncover{flex:none;width:82px}
+.sooncover .cover{border-radius:6px;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.soonnote h2{font-family:var(--f-head);color:#fff;font-size:1.35rem;margin:.1em 0 .3em}
+.soonnote p{margin:0 0 12px;color:#a99f97;font-size:.86rem;line-height:1.5}
+.soonnote .btn{font-size:.88rem;padding:9px 16px}
+.nfposter[aria-current] .cover{outline:2px solid #e6c67f;outline-offset:2px}
+.nffoot a{color:#e6c67f}
+.nfposter b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em;font-size:.84rem;margin-top:9px;line-height:1.25;font-weight:700;color:#fff}
+.nfposter small{display:block;color:#a99f97;font-size:.73rem;margin-top:2px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nfsoon,.nfnow{position:absolute;left:6px;top:6px;font-size:.62rem;font-weight:800;padding:2px 6px;border-radius:4px;letter-spacing:.03em}
+.nfsoon{background:rgba(255,255,255,.88);color:#2a1416}
+.nfnow{background:#e6c67f;color:#2a1416}
 /* series: the story and its episodes */
 .sfeature{display:flex;gap:14px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:var(--shadow);margin:12px 0 6px}
 .sfart{position:relative;display:block;width:280px;flex:none;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#2b1a20}
