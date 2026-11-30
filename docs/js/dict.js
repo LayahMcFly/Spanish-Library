@@ -111,7 +111,7 @@ function finalizeBooks() {
       c.paras.forEach(p => p.forEach((s, si) => {
         s.id = `${b.id}.${ci}.${c.nSent}`; s.book = b.id; s.ch = ci;
         SENT_BY_ID[s.id] = s; SENT_BY_ES[s.es] = s;
-        const tk = tokens(s.es);
+        const tk = tokens(s.es || s.en || '');   // imported books may still be waiting for their Spanish
         c.nWords += tk.length; c.nSent++;
         tk.forEach((t, i) => {
           const e = LEX[t.lw];

@@ -81,8 +81,14 @@ function renderLibrary() {
     ${Lib.tab === 'shelf' ? `<div class="searchbar"><input class="field" id="libq" type="search" value="${esc(Lib.q)}" placeholder="Search stories…" aria-label="Search stories" autocomplete="off"></div>
     <div class="chips" aria-label="Level">${['all', ...LEVELS].map(l => `<button class="chip${Lib.level === l ? ' on' : ''}" data-act="libLevel" data-l="${l}">${l === 'all' ? 'All levels' : l}</button>`).join('')}</div>
     <div class="chips">${[['all', 'All'], ['saved', 'Saved ♥'], ['progress', 'In progress'], ['done', 'Completed']].map(([k, l]) => `<button class="chip alt${Lib.status === k ? ' on' : ''}" data-act="libStatus" data-k="${k}">${l}</button>`).join('')}</div>` : ''}
-    ${main}</section>`);
+    ${main}
+    <section class="ao-add"><div class="ao-add-head"><span class="label">De internet</span><h2 class="h3">Add a free book in Spanish</h2>
+      <p class="small">Search free, legal, public-domain books and comics. An English book is translated into Spanish sentence by sentence; a Spanish one gets an English line. Either way it stays on your shelf and reads offline.</p></div>
+      <form class="ao-form" id="libonline"><input class="field" id="libonlineq" type="search" placeholder="Buscar un libro gratis: cuentos, Quijote, Alice…" aria-label="Search free books online" autocomplete="off"><button class="btn gold" type="submit">Buscar libros</button></form>
+      <p class="small muted">Texts come from Open Library and the Internet Archive. Translation uses the free MyMemory service.</p></section>
+    </section>`);
   const qi = $('#libq'); if (qi) qi.addEventListener('input', () => { Lib.q = qi.value; const p = qi.selectionStart; renderLibrary(); const n = $('#libq'); n.focus(); n.setSelectionRange(p, p); });
+  const lo = $('#libonline'); if (lo) lo.addEventListener('submit', e => { e.preventDefault(); const q = $('#libonlineq'); Online.open(q ? q.value : ''); });
   if (use3d) {
     const host = $('.shelf3d');
     if (host) Shelf3D.mount(host, books, id => go('/book/' + id)).catch(() => {
@@ -114,15 +120,19 @@ function renderBook(id) {
   const resume = s.started && !s.finished && ST.progress[id];
   setMain(`<section class="bookpage"><a class="back" href="#/library">‹ Library</a>
     <div class="bhero"><div class="bc">${coverHTML(b)}</div><div class="bt"><span class="lvl">${esc(b.level)}</span><h1>${esc(b.title)}</h1><p class="en-title">${esc(b.titleEn)}</p>
-      <p class="meta">${b.chapters.length} chapters · ~${b.minutes} min · ${b.nWords.toLocaleString()} Spanish words · ${esc(b.genre)}</p></div></div>
+      <p class="meta">${b.chapters.length} chapters · ~${b.minutes} min · ${b.nWords.toLocaleString()} ${b.imported ? 'words' : 'Spanish words'} · ${esc(b.genre)}</p></div></div>
     <p class="desc es">${esc(DESC_ES[id] || '')}</p><p class="desc en">${esc(b.desc)}</p>
+    ${b.imported ? `<div class="card ao-book"><span class="label">De internet</span><p class="small">${esc(b.author || 'Anónimo')}${b.source ? ' · ' + esc(b.source) : ''}</p>
+      <div class="bar"><i style="width:${Online.translatedPct(b)}%"></i></div>
+      <p class="small">${Online.translatedPct(b)}% translated · ${b.nSents || Online.sentencesOfBook(b)} sentences${b.lang === 'es' ? ' · escrito en español' : ' · traducido del inglés'}</p>
+      <div class="row wrap">${Online.translatedPct(b) < 100 ? `<button class="btn primary" data-act="aoResume" data-b="${id}">Continuar traduciendo</button>` : ''}<button class="btn ghost" data-act="aoRemove" data-b="${id}">Quitar de la biblioteca</button></div></div>` : ''}
     <div class="row wrap"><a class="btn primary big" href="#/read/${id}/${resume ? ST.progress[id].ch + '/' + ST.progress[id].page : '0/0'}">${resume ? `Continue · chapter ${ST.progress[id].ch + 1}` : s.finished ? 'Read again' : 'Start reading'}</a>
       <button class="btn ${saved ? 'gold on' : 'ghost'}" data-act="toggleSaved" data-b="${id}">${saved ? '♥ Saved' : '♡ Save book'}</button></div>
     <div class="bar"><i style="width:${s.pct}%"></i></div><p class="meta small">${s.pct}% read · ${s.doneCh} of ${b.chapters.length} chapters completed</p>
     <h2 class="h2">Chapters</h2><ol class="chapters">${b.chapters.map((c, i) => {
-      const ci = (pr.chapters || {})[i] || {}, open = i === 0 || (pr.chapters[i - 1] || {}).done || (pr.chapters[i - 1] || {}).skipped;
-      const status = ci.done ? `<span class="stat st-learned">Done · ${ci.best}%</span>` : ci.skipped ? '<span class="stat st-review">Quiz skipped</span>' : open ? '<span class="stat st-new">Open</span>' : '<span class="stat locked">🔒 Locked</span>';
-      return `<li class="chap${open ? '' : ' lock'}"><a ${open ? `href="#/read/${id}/${i}/0"` : 'aria-disabled="true" data-act="lockedChap"'}><span class="num">${i + 1}</span><span class="ct"><b>${esc(c.title)}</b><i>${esc(c.titleEn)}</i><small>${esc(c.summary)} · ${c.nWords} words</small></span>${status}</a>${ci.done || ci.skipped || false ? `<button class="btn ghost sm" data-act="startQuiz" data-b="${id}" data-c="${i}">${ci.done ? 'Retake quiz' : 'Take quiz'}</button>` : ''}</li>`;
+      const ci = (pr.chapters || {})[i] || {}, open = b.imported || i === 0 || (pr.chapters[i - 1] || {}).done || (pr.chapters[i - 1] || {}).skipped;
+      const status = b.imported ? '<span class="stat st-new">Open</span>' : ci.done ? `<span class="stat st-learned">Done · ${ci.best}%</span>` : ci.skipped ? '<span class="stat st-review">Quiz skipped</span>' : open ? '<span class="stat st-new">Open</span>' : '<span class="stat locked">🔒 Locked</span>';
+      return `<li class="chap${open ? '' : ' lock'}"><a ${open ? `href="#/read/${id}/${i}/0"` : 'aria-disabled="true" data-act="lockedChap"'}><span class="num">${i + 1}</span><span class="ct"><b>${esc(c.title)}</b><i>${esc(c.titleEn)}</i><small>${esc(c.summary)} · ${c.nWords} words</small></span>${status}</a>${!b.imported && (ci.done || ci.skipped || false) ? `<button class="btn ghost sm" data-act="startQuiz" data-b="${id}" data-c="${i}">${ci.done ? 'Retake quiz' : 'Take quiz'}</button>` : ''}</li>`;
     }).join('')}</ol></section>`);
 }
 ACT.lockedChap = () => toast('Complete or skip the previous chapter\'s quiz to unlock this one.');
@@ -215,7 +225,7 @@ function renderSettings() {
     <div class="card"><h2 class="h3">Your data</h2><p class="small">Everything is stored on this device only (IndexedDB with a copy in local storage). Export a backup before clearing your browser data or changing phones.</p>
       <div class="row wrap"><button class="btn primary" data-act="exportData">Export backup</button><label class="btn ghost filebtn">Import backup<input type="file" id="impfile" accept="application/json,.json" hidden></label><button class="btn danger" data-act="resetData">Erase all progress</button></div>
       <p class="small" id="storeInfo"></p></div>
-    <div class="card"><h2 class="h3">About</h2><p class="small">${APP_NAME} · version ${APP_VERSION}<br>Works offline. No accounts, no tracking, no external services.</p><button class="btn ghost" data-act="checkUpdate">Check for a new version</button></div></section>`);
+    <div class="card"><h2 class="h3">About</h2><p class="small">${APP_NAME} · version ${APP_VERSION}<br>Works offline. No accounts, no tracking. When you add a book from the internet, only its text and its translation are stored on this device.</p><button class="btn ghost" data-act="checkUpdate">Check for a new version</button></div></section>`);
   $('#impfile').addEventListener('change', importData);
   if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const el = $('#storeInfo'); if (el) el.textContent = `Storage used by this app: about ${(e.usage / 1024).toFixed(0)} KB.`; }).catch(() => { });
 }

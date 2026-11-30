@@ -4,6 +4,7 @@
   applySettings();
   await loadState();
   Know.migrate();
+  await Online.load();          // books brought in from the internet are part of the shelf
   finalizeBooks();
   FX.refresh();
   window.addEventListener('online', checkVersion);

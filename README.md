@@ -73,9 +73,23 @@ The case stands in a cosy 3D bedroom: patterned wallpaper, a window with curtain
 
 The 3D shelf only runs when the device reports enough memory and CPU cores and has WebGL; otherwise, and whenever you search or filter, the flat CSS shelf is used. Turning it off is in Settings → Library.
 
+## Books from the internet (v1.10.0)
+
+The bottom of the library page has a search box that brings a free book in from the internet and puts it on the same shelf.
+
+- **Where the books come from:** [Open Library](https://openlibrary.org)'s search API, filtered to books whose full text is free to download, and the text itself from the [Internet Archive](https://archive.org). Project Gutenberg transcripts on the Archive are looked up by title first, because their text is clean; a scan's OCR is only used when it passes a readability test (mostly letters, mostly real words, plenty of common words), so a badly scanned edition is skipped instead of imported.
+- **What "convert to Spanish" means:** every sentence is sent to the free [MyMemory](https://mymemory.translated.net) translation service and the result is stored beside the original, so the reader shows Spanish with English underneath like every other book. A book that is already Spanish gets an English line instead. Translations are cached, and the first chapter is translated while you watch; after that each page is translated when you open it, so a long book starts reading in seconds instead of waiting for the whole thing. A book page shows the percentage translated, with **Continuar traduciendo** to work through the rest in one go.
+- **Storage:** imported books live in IndexedDB (only a small index is kept in the normal app state), so they read offline afterwards. **Quitar de la biblioteca** on the book page deletes the text and its progress.
+- **No quizzes:** imported books have no hand-written questions, so their chapters are all open and the quiz buttons are hidden.
+
+The feature needs a connection only while searching, downloading and translating. Nothing is uploaded: the app sends sentences to the translator, and nothing else.
+
 ## Known limits
 
 - Chapters are short: about 100 to 300 words for most books, not 800 to 1500.
 - Only Book 1 has more than 3 chapters. Higher levels (B1 to C2) have 2 books or fewer each.
 - The tutor is rule-based and works offline. No AI API is connected.
 - Spoken audio uses the phone's Spanish text-to-speech voice. If none is installed, install one in Android's text-to-speech settings.
+- Internet books are public domain only: no current manga or in-copyright ebooks. A comic whose text is scanned as images has no text to translate, so it will not import.
+- Translation is free but rate-limited per connection: a long book may need **Continuar traduciendo** on another day. Sentence-by-sentence translation is also plainer than a published translation.
+- Imported chapters are cut every ~900 words rather than at the book's own chapter breaks, and OCR of an old scan can leave a stray stamp or catalogue line at the start.

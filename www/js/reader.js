@@ -18,7 +18,8 @@ const Reader = (() => {
   }
   const prog = id => (ST.progress[id] = ST.progress[id] || { ch: 0, page: 0, last: 0, pages: {}, chapters: {} });
   const chInfo = (id, c) => (prog(id).chapters[c] = prog(id).chapters[c] || {});
-  const unlocked = (b, c) => c === 0 || !!(chInfo(b.id, c - 1).done || chInfo(b.id, c - 1).skipped);
+  /* a book brought in from the internet has no quizzes, so every chapter is open */
+  const unlocked = (b, c) => !!b.imported || c === 0 || !!(chInfo(b.id, c - 1).done || chInfo(b.id, c - 1).skipped);
   const bookById = id => BOOKS.find(b => b.id === id);
 
   /* ── knowledge score bookkeeping for the page being read ── */
@@ -51,16 +52,18 @@ const Reader = (() => {
     return w.learned ? 'hl-learned' : w.saved ? 'hl-saved' : '';   // looking a word up does not highlight it
   }
   function sentHTML(s) {
+    /* an imported sentence that the translator has not reached yet shows its original language */
+    const text = s.es || s.en || '';
     let html = '', last = 0;
-    for (const m of s.es.matchAll(WORD_RE)) {
-      html += esc(s.es.slice(last, m.index));
+    for (const m of text.matchAll(WORD_RE)) {
+      html += esc(text.slice(last, m.index));
       const lw = m[0].toLowerCase();
       html += `<span class="w ${hlClass(lw)}" data-w="${esc(lw)}">${esc(m[0])}</span>`;
       last = m.index + m[0].length;
     }
-    html += esc(s.es.slice(last));
+    html += esc(text.slice(last));
     const showEn = S.mode === 'beginner' || (S.mode === 'learning' && R.revealed.has(s.id));
-    return `<div class="sent${R.sel === s.id ? ' sel' : ''}" data-id="${s.id}"><span class="es">${html}</span><button class="sbtn" aria-label="Show sentence help" title="Sentence help">✦</button><div class="en${showEn ? ' show' : ''}">${esc(s.en)}</div></div>`;
+    return `<div class="sent${R.sel === s.id ? ' sel' : ''}${s.es ? '' : ' untr'}" data-id="${s.id}"><span class="es">${html}</span><button class="sbtn" aria-label="Show sentence help" title="Sentence help">✦</button><div class="en${showEn ? ' show' : ''}">${esc(s.en || '')}</div></div>`;
   }
   function keyWords(page) {
     const seen = new Map();
@@ -104,12 +107,16 @@ const Reader = (() => {
       body += `<div class="pno">— ${R.page + 1} —</div>`;
     } else {
       const ci = chInfo(b.id, R.ch), last = b.chapters.length - 1 === R.ch;
-      body += `<div class="endcard">${ORNAMENT}<h2>${last ? '¡Fin del libro!' : '¡Capítulo completo!'}</h2><p class="sub">${last ? 'You reached the end of the book. Take the last quiz to finish it.' : 'Chapter ' + (R.ch + 1) + ' is finished. Take the quiz to unlock the next chapter.'}</p>
-      ${ci.done ? `<p class="okline">Quiz done · best score ${ci.best}%</p>` : ''}
-      <div class="stack"><button class="btn primary big" data-act="startQuiz" data-b="${b.id}" data-c="${R.ch}">${ci.done ? 'Retake the quiz' : 'Take the quiz'}</button>
+      body += `<div class="endcard">${ORNAMENT}<h2>${last ? '¡Fin del libro!' : '¡Capítulo completo!'}</h2><p class="sub">${b.imported
+        ? (last ? 'Has llegado al final. Puedes volver a cualquier capítulo desde la página del libro.' : `Chapter ${R.ch + 1} is finished. The next chapter is ready when you are.`)
+        : (last ? 'You reached the end of the book. Take the last quiz to finish it.' : 'Chapter ' + (R.ch + 1) + ' is finished. Take the quiz to unlock the next chapter.')}</p>
+      ${!b.imported && ci.done ? `<p class="okline">Quiz done · best score ${ci.best}%</p>` : ''}
+      <div class="stack">${b.imported
+        ? (last ? `<a class="btn primary big" href="#/book/${b.id}">Volver al libro</a>` : `<button class="btn primary big" data-act="nextChapter">Continue to chapter ${R.ch + 2} →</button><a class="btn ghost" href="#/book/${b.id}">Back to chapters</a>`)
+        : `<button class="btn primary big" data-act="startQuiz" data-b="${b.id}" data-c="${R.ch}">${ci.done ? 'Retake the quiz' : 'Take the quiz'}</button>
       ${(ci.done || ci.skipped) && !last ? `<button class="btn gold" data-act="nextChapter">Continue to chapter ${R.ch + 2} →</button>` : ''}
       ${!ci.done && !ci.skipped ? `<button class="btn ghost" data-act="skipQuiz">Skip the quiz for now</button>` : ''}
-      <a class="btn ghost" href="#/book/${b.id}">Back to chapters</a></div></div>`;
+      <a class="btn ghost" href="#/book/${b.id}">Back to chapters</a>`}</div></div>`;
     }
     const total = pages.length + 1, pct = Math.round((R.page / (total - 1 || 1)) * 100);
     setMain(`<div class="reader" data-mode="${S.mode}">
@@ -125,6 +132,8 @@ const Reader = (() => {
     $('#page').addEventListener('click', onPageClick);
     bindSwipe($('.pagewrap'));
     R.dir = 'next';
+    /* a book from the internet translates the page you are looking at, a few sentences at a time */
+    if (b.imported && !atEnd && typeof Online !== 'undefined') Online.warmPage(b, pages[R.page]);
   }
 
   function onPageClick(e) {

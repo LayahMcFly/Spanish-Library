@@ -141,6 +141,19 @@ select.field{padding-right:40px;text-overflow:ellipsis}
 .hcover{width:96px;flex:none}.hinfo h2{margin:2px 0}.hinfo p{margin:2px 0 6px;color:var(--ink2)}
 .cover{border-radius:6px 10px 10px 6px;overflow:hidden;box-shadow:var(--shadow),inset 6px 0 8px -4px rgba(0,0,0,.4);aspect-ratio:300/420;position:relative}.cover svg{display:block;width:100%;height:100%}
 .cover::after{content:'';position:absolute;left:0;top:0;bottom:0;width:7px;background:linear-gradient(90deg,rgba(0,0,0,.35),transparent)}
+/* ── books from the internet ── */
+.ao-add{margin:26px 0 8px;background:linear-gradient(135deg,rgba(221,211,236,.5),rgba(217,165,168,.25));border:1.5px solid var(--gold);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow-s)}
+.ao-add-head .h3{margin:2px 0 4px}
+.ao-form{display:flex;gap:8px;margin:10px 0 8px;flex-wrap:nowrap}.ao-form .field{flex:1;min-width:0}.ao-form .btn{flex:none;padding:10px 14px}
+.ao-list{display:grid;gap:8px;margin:10px 0}
+.ao-row{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;flex-wrap:wrap}
+.ao-row .btn{flex:none;margin-left:auto}
+.ao-t{min-width:0}.ao-t b{display:block;font-family:var(--f-head);font-size:1.1rem;color:var(--burg);line-height:1.2}.ao-t small{color:var(--ink2)}
+.ao-job{margin:8px 0}.ao-book .bar{margin-top:6px}
+.sheet.tall{max-height:82vh}
+.bar i.indet{width:38%;animation:slide 1.2s linear infinite}
+@keyframes slide{from{margin-left:-38%}to{margin-left:100%}}
+
 .recent{display:flex;gap:12px;overflow:auto;padding:6px 2px 12px}.rcard{width:96px;flex:none;text-decoration:none;color:var(--ink);font-size:.8rem;text-align:center;transition:transform .2s}.rcard:hover{transform:translateY(-4px)}.rc{margin-bottom:4px}
 /* ── the 3D bookshelf ── */
 .shelf{position:relative;padding:20px 18px 24px;border-radius:20px;margin:6px 0 10px;
