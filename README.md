@@ -73,12 +73,13 @@ The case stands in a cosy 3D bedroom: patterned wallpaper, a window with curtain
 
 The 3D shelf only runs when the device reports enough memory and CPU cores and has WebGL; otherwise, and whenever you search or filter, the flat CSS shelf is used. Turning it off is in Settings → Library.
 
-## Books from the internet (v1.10.0)
+## Books from the internet (v1.10.0, author search v1.10.1)
 
 The bottom of the library page has a search box that brings a free book in from the internet and puts it on the same shelf.
 
 - **Where the books come from:** [Open Library](https://openlibrary.org)'s search API, filtered to books whose full text is free to download, and the text itself from the [Internet Archive](https://archive.org). Project Gutenberg transcripts on the Archive are looked up by title first, because their text is clean; a scan's OCR is only used when it passes a readability test (mostly letters, mostly real words, plenty of common words), so a badly scanned edition is skipped instead of imported.
 - **What "convert to Spanish" means:** every sentence is sent to the free [MyMemory](https://mymemory.translated.net) translation service and the result is stored beside the original, so the reader shows Spanish with English underneath like every other book. A book that is already Spanish gets an English line instead. Translations are cached, and the first chapter is translated while you watch; after that each page is translated when you open it, so a long book starts reading in seconds instead of waiting for the whole thing. A book page shows the percentage translated, with **Continuar traduciendo** to work through the rest in one go.
+- **Searching by title and author:** the box takes a title on its own, an author, a subject word, or «título por autor» / «title by author» — for example *Alicia por Lewis Carroll*. When it recognises that shape it asks the catalogue for the title by that author, which cuts out the look-alike editions; if that finds nothing it goes back to the plain words.
 - **Storage:** imported books live in IndexedDB (only a small index is kept in the normal app state), so they read offline afterwards. **Quitar de la biblioteca** on the book page deletes the text and its progress.
 - **No quizzes:** imported books have no hand-written questions, so their chapters are all open and the quiz buttons are hidden.
 

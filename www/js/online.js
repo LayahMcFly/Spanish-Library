@@ -14,7 +14,7 @@ const Online = (() => {
   const busy = { running: false };
 
   const st = {
-    q: '', lang: 'all', results: null, loading: false, err: '',
+    q: '', lang: 'all', results: null, loading: false, err: '', pair: null,
     job: null            // { title, author, step, pct, msg, book, total, done, quota, cancelled, error }
   };
 
@@ -72,21 +72,46 @@ const Online = (() => {
     return [...new Set(ids.filter(id => typeof id === 'string' && !junkIds(id)))]
       .sort((a, b) => rank(a) - rank(b)).slice(0, 6);
   }
+  /* people write "Alice por Lewis Carroll" or "Alice by Lewis Carroll": a title and its author */
+  function splitBy(q) {
+    const m = /\s+(?:by|por|de)\s+/i.exec(q);
+    if (!m) return null;
+    const title = q.slice(0, m.index).trim(), author = q.slice(m.index + m[0].length).trim();
+    if (title.length < 2 || author.length < 2) return null;
+    /* "cuentos de terror" is a subject, not a title and an author */
+    if (author.split(/\s+/).length > 5) return null;
+    return { title, author };
+  }
+  async function catalogue(query, lang) {
+    const p = new URLSearchParams({
+      q: query, has_fulltext: 'true', public_scan_b: 'true', limit: '40',
+      fields: 'key,title,author_name,first_publish_year,language,ia,ebook_access,page_count,public_scan_b'
+    });
+    if (lang !== 'all') p.set('language', lang);
+    const r = await fetch(OL + '?' + p);
+    if (!r.ok) throw new Error('catalogue ' + r.status);
+    const j = await r.json();
+    return j.docs || [];
+  }
   async function search(q, lang) {
-    st.q = q; st.lang = lang; st.err = ''; st.results = null;
+    st.q = q; st.lang = lang; st.err = ''; st.results = null; st.pair = null;
     if (!clean(q)) { st.results = []; render(); return; }
     st.loading = true; render();
     try {
-      const p = new URLSearchParams({
-        q: clean(q), has_fulltext: 'true', public_scan_b: 'true', limit: '40',
-        fields: 'key,title,author_name,first_publish_year,language,ia,ebook_access,page_count,public_scan_b'
-      });
-      if (lang !== 'all') p.set('language', lang);
-      const r = await fetch(OL + '?' + p);
-      if (!r.ok) throw new Error('catalogue ' + r.status);
-      const j = await r.json();
+      const text = clean(q);
+      const pair = splitBy(text);
+      const field = s => s.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim();
+      const queries = pair ? [`title:("${field(pair.title)}") author:("${field(pair.author)}")`, text] : [text];
+      let docs = [], fielded = false;
+      for (const query of queries) {
+        docs = await catalogue(query, lang);
+        fielded = !!(pair && query !== text);
+        if (docs.length) break;
+      }
+      /* only say "title by author" when that reading actually found the book */
+      st.pair = fielded && docs.length ? pair : null;
       const seen = new Set();
-      st.results = (j.docs || [])
+      st.results = docs
         .filter(d => d && (d.ebook_access === 'public' || d.public_scan_b) && d.ia && d.ia.length)
         .map(d => ({
           key: d.key, title: d.title || 'Sin título',
@@ -537,13 +562,14 @@ const Online = (() => {
       ${searched ? '' : `<h2 class="h3">Add a free book from the internet</h2>
       <p class="small">Free, legal, public-domain books from Open Library and the Internet Archive. English books are translated into Spanish sentence by sentence; books already in Spanish get an English line so you can still check yourself.</p>`}
       <form class="ao-form" id="aoForm">
-        <input class="field" id="aoSearch" type="search" value="${esc(st.q)}" placeholder="Buscar: cuentos, Quijote, Alice…" aria-label="Search free books" autocomplete="off">
+        <input class="field" id="aoSearch" type="search" value="${esc(st.q)}" placeholder="Buscar: cuentos, «Alicia por Carroll»…" aria-label="Search free books" autocomplete="off">
         <button class="btn primary" type="submit">Buscar</button>
       </form>
       <div class="chips">${LANGS.map(([v, l]) => `<button class="chip${st.lang === v ? ' on' : ''}" data-act="aoLang" data-v="${v}">${l}</button>`).join('')}</div>
       ${st.loading ? '<p class="small">Buscando en el catálogo…</p>' : ''}
       ${st.results === null ? `<div class="chips"><button class="chip alt" data-act="aoTry" data-q="cuentos">cuentos</button><button class="chip alt" data-act="aoTry" data-q="fábulas">fábulas</button><button class="chip alt" data-act="aoTry" data-q="aventuras">aventuras</button><button class="chip alt" data-act="aoTry" data-q="poesía">poesía</button><button class="chip alt" data-act="aoTry" data-q="misterio">misterio</button></div>` : ''}
       ${st.err ? `<p class="note">${esc(st.err)}</p>` : ''}
+      ${st.results && st.results.length && st.pair ? `<p class="small">Buscando «${esc(st.pair.title)}» de ${esc(st.pair.author)}.</p>` : ''}
       ${st.results && st.results.length ? `<div class="ao-list">${st.results.map((d, i) => `<div class="ao-row">
           <div class="ao-t"><b>${esc(d.title)}</b><small>${esc(d.author || 'Anónimo')}${d.year ? ' · ' + d.year : ''}${d.pages ? ' · ' + d.pages + ' págs.' : ''}</small></div>
           <button class="btn gold sm" data-act="aoAdd" data-i="${i}">Añadir y traducir</button>

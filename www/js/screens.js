@@ -84,8 +84,8 @@ function renderLibrary() {
     ${main}
     <section class="ao-add"><div class="ao-add-head"><span class="label">De internet</span><h2 class="h3">Add a free book in Spanish</h2>
       <p class="small">Search free, legal, public-domain books and comics. An English book is translated into Spanish sentence by sentence; a Spanish one gets an English line. Either way it stays on your shelf and reads offline.</p></div>
-      <form class="ao-form" id="libonline"><input class="field" id="libonlineq" type="search" placeholder="Buscar un libro gratis: cuentos, Quijote, Alice…" aria-label="Search free books online" autocomplete="off"><button class="btn gold" type="submit">Buscar libros</button></form>
-      <p class="small muted">Texts come from Open Library and the Internet Archive. Translation uses the free MyMemory service.</p></section>
+      <form class="ao-form" id="libonline"><input class="field" id="libonlineq" type="search" placeholder="Buscar: cuentos, «Alicia por Carroll»…" aria-label="Search free books online" autocomplete="off"><button class="btn gold" type="submit">Buscar libros</button></form>
+      <p class="small muted">Write a title, and the author too if you want to be precise: «Alicia por Lewis Carroll». Texts come from Open Library and the Internet Archive. Translation uses the free MyMemory service.</p></section>
     </section>`);
   const qi = $('#libq'); if (qi) qi.addEventListener('input', () => { Lib.q = qi.value; const p = qi.selectionStart; renderLibrary(); const n = $('#libq'); n.focus(); n.setSelectionRange(p, p); });
   const lo = $('#libonline'); if (lo) lo.addEventListener('submit', e => { e.preventDefault(); const q = $('#libonlineq'); Online.open(q ? q.value : ''); });

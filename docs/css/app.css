@@ -145,6 +145,8 @@ select.field{padding-right:40px;text-overflow:ellipsis}
 .ao-add{margin:26px 0 8px;background:linear-gradient(135deg,rgba(221,211,236,.5),rgba(217,165,168,.25));border:1.5px solid var(--gold);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow-s)}
 .ao-add-head .h3{margin:2px 0 4px}
 .ao-form{display:flex;gap:8px;margin:10px 0 8px;flex-wrap:nowrap}.ao-form .field{flex:1;min-width:0}.ao-form .btn{flex:none;padding:10px 14px}
+/* on a phone the search field needs the whole line, or a title and an author are cut off */
+@media (max-width:480px){.ao-form{flex-wrap:wrap}.ao-form .field{flex:1 1 100%}.ao-form .btn{width:100%}}
 .ao-list{display:grid;gap:8px;margin:10px 0}
 .ao-row{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px;flex-wrap:wrap}
 .ao-row .btn{flex:none;margin-left:auto}
