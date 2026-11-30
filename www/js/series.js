@@ -98,13 +98,25 @@ const Series = (() => {
     if (P.timer) { clearTimeout(P.timer); P.timer = null; }
     P.playing = false;
     muteSpeech();
+    mouth(false);
   }
   const muteSpeech = () => { try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) { /* ignore */ } };
   /* leaving the section silences the narration, so it never talks over another screen */
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/series')) stop(); });
 
-  function say(text) {
-    if (!P.speakOn || !text || !('speechSynthesis' in window)) return;
+  /* the mouth only moves while the voice is actually speaking, and it is the character
+     standing in for the current line who moves it */
+  function mouth(on) {
+    const plan = PLAN[P.c] || PLAN[0];
+    $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
+    if (!on || !plan.length) return;
+    const el = $(`.epcast .actor[data-id="${plan[P.i % plan.length][0]}"]`);
+    if (el) el.classList.add('talking');
+  }
+
+  /* speaks one sentence and reports back when the sound really starts and stops */
+  function speakSentence(text, onStart, onEnd) {
+    if (!P.speakOn || !text || !('speechSynthesis' in window)) return false;
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
@@ -112,17 +124,12 @@ const Series = (() => {
       const v = typeof spanishVoice === 'function' ? spanishVoice() : null;
       if (v) u.voice = v;
       u.rate = Math.min(1, Math.max(0.5, S.rate || 0.8));   // the same slow rate the books use
+      u.onstart = () => { if (P.speakOn) onStart && onStart(); };
+      u.onend = () => { onEnd && onEnd(); };
+      u.onerror = () => { onEnd && onEnd(); };
       speechSynthesis.speak(u);
-    } catch (e) { /* a phone without speech keeps the episode silent instead of breaking it */ }
-  }
-
-  /* the character who is "talking" changes with each sentence, so the scene feels alive */
-  function speaker() {
-    const plan = PLAN[P.c] || PLAN[0];
-    $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
-    if (!plan.length) return;
-    const el = $(`.epcast .actor[data-id="${plan[P.i % plan.length][0]}"]`);
-    if (el) el.classList.add('talking');
+      return true;
+    } catch (e) { return false; }   // a phone without speech keeps the episode silent
   }
 
   function paint() {
@@ -135,21 +142,41 @@ const Series = (() => {
     $('.eppos').textContent = `Sentence ${P.i + 1} of ${P.list.length} · Episode ${P.c + 1} of ${book().chapters.length}`;
     $('#epPlayBtn').textContent = P.playing ? 'Pause' : 'Play';
     $('[data-act="epPrev"]').disabled = P.i === 0;
-    speaker();
+    mouth(false);
   }
 
   function tick() {
     if (!P.playing) return;
     const s = P.list[P.i]; if (!s) return end();
-    say(s.es);
     const words = s.es.split(/\s+/).filter(Boolean).length;
-    const dur = Math.max(2400, 800 + words * 480);       // slow on purpose: a reader can follow every word
-    P.timer = setTimeout(() => {
+    const dur = Math.max(2400, 800 + words * 480);       // slower than speech, so a reader can follow
+    let done = false;
+    const next = () => {
+      if (done) return; done = true;
+      if (P.timer) { clearTimeout(P.timer); P.timer = null; }
+      mouth(false);
       if (!P.playing) return;
       P.i++;
       if (P.i >= P.list.length) return end();
       paint(); tick();
-    }, dur);
+    };
+    let started = false;
+    const byClock = () => { P.timer = setTimeout(next, dur); };
+    const speaking = speakSentence(s.es,
+      () => { started = true; if (P.timer) clearTimeout(P.timer); mouth(true); P.timer = setTimeout(next, Math.max(9000, dur * 3)); },
+      () => {
+        mouth(false);
+        if (!started) return;                        // it failed before saying anything
+        if (P.timer) clearTimeout(P.timer);
+        P.timer = setTimeout(next, 650);             // the line is done: a short beat, then on
+      });
+    if (!speaking) { byClock(); return; }           // muted, or no speech on this phone
+    /* a device whose engine never starts should read at reading pace, not freeze */
+    P.timer = setTimeout(() => {
+      if (started) return;
+      muteSpeech();
+      byClock();
+    }, 1800);
   }
   function play() {
     if (P.playing || !P.list.length) return;
@@ -208,7 +235,8 @@ const Series = (() => {
     stop();
     if (P.i + d >= P.list.length) return end();
     P.i = Math.max(0, P.i + d);
-    paint(); say(P.list[P.i].es);
+    paint();
+    speakSentence(P.list[P.i].es, () => mouth(true), () => mouth(false));
   };
   ACT.epNext = () => step(1);
   ACT.epPrev = () => step(-1);
@@ -217,7 +245,8 @@ const Series = (() => {
     el.textContent = P.speakOn ? '🔊' : '🔇';
     el.setAttribute('aria-pressed', P.speakOn);
     el.setAttribute('aria-label', P.speakOn ? 'Mute the narration' : 'Turn the narration on');
-    if (P.speakOn) say(P.list[P.i] && P.list[P.i].es); else muteSpeech();
+    if (P.speakOn) speakSentence(P.list[P.i] && P.list[P.i].es, () => mouth(true), () => mouth(false));
+    else muteSpeech();
   };
   ACT.epReplay = () => episode(STORY.book, P.c);
 
