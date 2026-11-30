@@ -1,6 +1,6 @@
 'use strict';
 /* ───────────────────────── core: helpers, storage, settings, router ───────────────────────── */
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.14.0';
 const APP_NAME = 'Biblioteca de las Rosas';
 
 const $ = (s, r = document) => r.querySelector(s);

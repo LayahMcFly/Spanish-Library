@@ -111,8 +111,9 @@ const Reader = (() => {
       const ci = chInfo(b.id, R.ch), last = b.chapters.length - 1 === R.ch;
       body += `<div class="endcard">${ORNAMENT}<h2>${last ? '¡Fin del libro!' : '¡Capítulo completo!'}</h2><p class="sub">${b.imported
         ? (last ? 'Has llegado al final. Puedes volver a cualquier capítulo desde la página del libro.' : `Chapter ${R.ch + 1} is finished. The next chapter is ready when you are.`)
-        : (last ? 'You reached the end of the book. Take the last quiz to finish it.' : 'Chapter ' + (R.ch + 1) + ' is finished. Take the quiz to unlock the next chapter.')}</p>
+        : (last ? 'You reached the end of the book. The last quiz finishes it.' : 'Chapter ' + (R.ch + 1) + ' is finished.')}</p>
       ${!b.imported && ci.done ? `<p class="okline">Quiz done · best score ${ci.best}%</p>` : ''}
+      ${b.imported ? '' : Quiz.about(b.id, R.ch)}
       <div class="stack">${b.imported
         ? (last ? `<a class="btn primary big" href="#/book/${b.id}">Volver al libro</a>` : `<button class="btn primary big" data-act="nextChapter">Continue to chapter ${R.ch + 2} →</button><a class="btn ghost" href="#/book/${b.id}">Back to chapters</a>`)
         : `<button class="btn primary big" data-act="startQuiz" data-b="${b.id}" data-c="${R.ch}">${ci.done ? 'Retake the quiz' : 'Take the quiz'}</button>

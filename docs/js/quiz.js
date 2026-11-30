@@ -6,6 +6,45 @@ const Quiz = (() => {
   const rawAns = s => s.toLowerCase().replace(/[«»¿?¡!.,;:"“”'’]/g, '').replace(/\s+/g, ' ').trim();
   const bookById = id => BOOKS.find(b => b.id === id);
 
+  /* what each kind of question is training, in plain words */
+  const KIND_WHAT = {
+    comp: 'Following the story: who did what, and why.',
+    vocab: 'The chapter’s new words, in the sentences where they appear.',
+    sent: 'What a whole sentence means, not just word by word.',
+    match: 'Pulling the words back out of memory, with no story to help.',
+    fill: 'Verb forms and agreement inside a real sentence.',
+    tr: 'Building a Spanish sentence yourself.',
+    short: 'Writing a few lines in Spanish from a prompt.'
+  };
+
+  /* the words a chapter quiz will ask about: matching pairs and the quoted words of vocabulary questions */
+  function quizWords(b, c) {
+    const out = [];
+    for (const q of (b.chapters[c].quiz || [])) {
+      if (q.k === 'match') (q.pairs || []).forEach(p => out.push(p[0]));
+      else if (q.k === 'vocab') (q.q.match(/«[^»]+»|"[^"]+"/g) || [])
+        .map(s => s.replace(/[«»"]/g, '').toLowerCase()).filter(w => !w.includes(' ')).forEach(w => out.push(w));
+    }
+    return [...new Set(out)];
+  }
+
+  /* a plain summary of a chapter quiz, used at the end of the chapter and before question one */
+  function about(bid, c) {
+    const b = bookById(bid), ch = b && b.chapters[c];
+    if (!ch || !ch.quiz || !ch.quiz.length) return '';
+    const counts = {}, qs = ch.quiz.length; let pts = 0;
+    for (const q of ch.quiz) { const add = q.k === 'match' ? (q.pairs || []).length : 1; counts[q.k] = (counts[q.k] || 0) + add; pts += add; }
+    const areas = Object.keys(counts).map(k => `<p><b>${esc(KIND_LABEL[k] || k)}</b> · ${counts[k]} ${k === 'match' ? (counts[k] === 1 ? 'word pair' : 'word pairs') : (counts[k] === 1 ? 'question' : 'questions')}<br><span class="small">${esc(KIND_WHAT[k] || '')}</span></p>`).join('');
+    const chips = quizWords(b, c).slice(0, 12).map(w => {
+      const e = lookup(w);
+      return e && e.gloss ? `<span class="chip"><b>${esc(w)}</b> ${esc(e.gloss)}</span>` : '';
+    }).join('');
+    const last = c >= b.chapters.length - 1;
+    return `<div class="quizabout"><p class="small">${qs} ${qs === 1 ? 'question' : 'questions'} worth ${pts} points on this chapter — score 60% or more to ${last ? 'finish the book' : 'unlock chapter ' + (c + 2)}. Nothing is timed, and you can retake it as often as you like.</p>
+      <div class="note left"><span class="label">What it checks</span>${areas}</div>
+      ${chips ? `<div class="note left"><span class="label">Words it asks about</span><div class="chips">${chips}</div></div>` : ''}</div>`;
+  }
+
   function prepare(q, extra) {
     const it = { ...q, ...extra };
     if (['comp', 'vocab', 'sent'].includes(q.k)) {
@@ -18,8 +57,17 @@ const Quiz = (() => {
     run = { ...opts, i: 0, pts: 0, total: 0, log: [], wordsOk: [], wordsBad: [] };
     run.total = run.items.reduce((n, it) => n + (it.k === 'match' ? it.pairs.length : 1), 0);
     run.chName = opts.title;
-    ask();
+    if (opts.plan) intro(); else ask();   // a chapter quiz says what it is for before it starts
   }
+
+  /* the cover of a chapter quiz: what it checks, why, and which words it will ask about */
+  function intro() {
+    const r = run;
+    setMain(`<div class="quiz"><div class="qtop"><a class="iconbtn" href="${r.back}" aria-label="Leave quiz" data-act="leaveQuiz">‹</a><div class="qtitle"><b>${esc(r.title)}</b><span>${esc(r.sub || '')}</span></div><div class="qcount">${r.items.length}</div></div>
+      <div class="qcard qcover"><span class="kind">Before you start</span><h2 class="qq">What this quiz is for</h2>${r.plan}
+      <div class="row"><button class="btn primary big" data-act="qStart">Start the quiz</button><a class="btn ghost" href="${r.back}">Not now</a></div></div></div>`);
+  }
+  ACT.qStart = () => { if (run) { run.i = 0; ask(); } };
 
   function frame(inner, step) {
     const r = run, n = r.items.length;
@@ -174,7 +222,7 @@ const Quiz = (() => {
       const words = q.k === 'vocab' ? (q.q.match(/"([^"]+)"/g) || []).map(x => x.replace(/"/g, '').toLowerCase()).filter(w => !w.includes(' ')) : [];
       return prepare(q, { mode: 'chapter', b: bid, c, i0: i, words });
     });
-    start({ items, mode: 'chapter', b: bid, c, title: `Quiz · Chapter ${c + 1}`, sub: b.chapters[c].title, back: `#/book/${bid}` });
+    start({ items, mode: 'chapter', b: bid, c, plan: about(bid, c), title: `Quiz · Chapter ${c + 1}`, sub: b.chapters[c].title, back: `#/book/${bid}` });
   }
   function mistakes() {
     const items = [];
@@ -198,7 +246,7 @@ const Quiz = (() => {
     });
     start({ items, mode: 'review', title: 'Vocabulary review', sub: 'Right answers raise the knowledge score; 80% marks a word as learned', back: '#/notebook' });
   }
-  return { chapter, mistakes, vocabReview };
+  return { chapter, mistakes, vocabReview, about };
 })();
 ACT.startQuiz = el => go(`/quiz/${el.dataset.b}/${el.dataset.c}`);
 Routes.quiz = (b, c) => Quiz.chapter(b, c);
