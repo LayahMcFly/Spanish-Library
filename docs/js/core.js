@@ -1,6 +1,6 @@
 'use strict';
 /* ───────────────────────── core: helpers, storage, settings, router ───────────────────────── */
-const APP_VERSION = '1.20.1';
+const APP_VERSION = '1.20.2';
 const APP_NAME = 'Biblioteca de las Rosas';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -244,7 +244,8 @@ function sfx(name) {
     /* sliding it back in */
     else if (name === 'drop') { thump(150, 62, 0.22, 0.06); hiss(0.14, 1600, 520, 0.03, 0.03); }
     /* a page turning: two short breaths, the paper lifting and falling */
-    else if (name === 'page') { hiss(0.17, 1100, 3200, 0.05); hiss(0.25, 700, 1700, 0.032, 0.06); }
+    /* the page turn carries: it is the sound you hear most, so it sits well above the taps */
+    else if (name === 'page') { hiss(0.2, 1000, 3400, 0.17); hiss(0.3, 650, 1800, 0.11, 0.07); }
     else if (name === 'ok') { note(660, 0.15, 'sine', 0.05); note(880, 0.25, 'sine', 0.05, 0.1); }
     else if (name === 'bad') { note(260, 0.22, 'triangle', 0.05); }
     else if (name === 'star') { note(1046, 0.2, 'sine', 0.04); note(1318, 0.3, 'sine', 0.04, 0.1); }
