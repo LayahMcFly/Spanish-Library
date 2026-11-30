@@ -16,7 +16,7 @@ const Online = (() => {
   let shownT = null, shownA = null;        // the text this sheet last put in each search box
 
   const st = {
-    title: '', author: '', lang: 'all', results: null, loading: false, err: '', pair: null,
+    title: '', author: '', lang: 'all', results: null, loading: false, err: '', pair: null, langMiss: false,
     job: null            // { title, author, step, pct, msg, book, total, done, quota, cancelled, error }
   };
 
@@ -84,6 +84,9 @@ const Online = (() => {
     if (author.split(/\s+/).length > 5) return null;
     return { title, author };
   }
+  /* a title the way a person compares titles: no accents, no leading article, no punctuation */
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^(the|a|an|el|la|los|las|un|una)\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
   async function catalogue(query, lang) {
     const p = new URLSearchParams({
       q: query, has_fulltext: 'true', public_scan_b: 'true', limit: '40',
@@ -99,7 +102,7 @@ const Online = (() => {
     let t = clean(title || ''), a = clean(author || '');
     /* the one-box habit still works: "Alicia por Lewis Carroll" is read as a title and its author */
     if (!a) { const pair = splitBy(t); if (pair) { t = pair.title; a = pair.author; } }
-    st.title = t; st.author = a; st.lang = lang; st.err = ''; st.results = null; st.pair = null;
+    st.title = t; st.author = a; st.lang = lang; st.err = ''; st.results = null; st.pair = null; st.langMiss = false;
     /* empty boxes are not a failed search: hand back the start of the sheet, ideas and all */
     if (!t && !a) {
       st.loading = false; st.jump = false; render();
@@ -124,21 +127,31 @@ const Online = (() => {
       if (my !== seq) return;              // someone searched again while this was loading
       /* only say "«title» de author" when that pairing actually found the book */
       st.pair = fielded && docs.length ? { title: t, author: a } : null;
+      /* rank by how much of what was typed appears in the title and the author, so the
+         book asked for is not buried under look-alikes from the same catalogue */
+      const qWords = norm(loose).split(' ').filter(w => w.length > 2);
+      const hits = text => { const n = norm(text); return qWords.reduce((k, w) => k + (n.includes(w) ? 1 : 0), 0); };
       const seen = new Set();
-      st.results = docs
+      const rows = docs
         .filter(d => d && (d.ebook_access === 'public' || d.public_scan_b) && d.ia && d.ia.length)
         .map(d => ({
           key: d.key, title: d.title || 'Sin título',
           author: (d.author_name || []).slice(0, 2).join(', '),
           year: d.first_publish_year || '', pages: d.page_count || 0,
-          langs: d.language || [], ids: orderIds(d.ia)
+          langs: d.language || [], ids: orderIds(d.ia),
+          score: hits(d.title) * 3 + hits((d.author_name || []).join(' ')) * 2
         }))
-        .filter(d => {
-          const k = (d.title + '|' + d.author).toLowerCase();
-          if (!d.ids.length || seen.has(k)) return false;
-          seen.add(k); return true;
-        })
-        .slice(0, 20);
+        .filter(d => d.ids.length)
+        .sort((a, b) => b.score - a.score);
+      /* the language chips: keep that language, but never down to an empty list */
+      const want = lang && lang !== 'all' ? lang : null;
+      const inLang = want ? rows.filter(d => (d.langs || []).includes(want)) : rows;
+      st.langMiss = !!(want && rows.length && !inLang.length);
+      st.results = (want && inLang.length ? inLang : rows).filter(d => {
+        const k = norm(d.title);
+        if (seen.has(k)) return false;
+        seen.add(k); return true;
+      }).slice(0, 20);
       if (!st.results.length) st.err = 'No free, downloadable book came back for that. Try another word or another language.';
     } catch (e) {
       if (my !== seq) return;
@@ -384,6 +397,48 @@ const Online = (() => {
     try { DB.set(key, out); } catch (e) { /* ignore */ }
     return out;
   }
+  /* One request for a whole group of sentences: the service keeps the line breaks, so the answer
+     can be split again. Far fewer requests means far fewer "too many requests" refusals. */
+  async function mtBatch(srcs, from, to) {
+    const out = new Map();
+    const groups = [];
+    let cur = [], chars = 0;
+    for (const raw of srcs) {
+      const src = clean(raw);
+      if (src.length < 2 || src.length > 420) continue;
+      if (chars + src.length > 400 && cur.length) { groups.push(cur); cur = []; chars = 0; }
+      cur.push(src); chars += src.length + 1;
+    }
+    if (cur.length) groups.push(cur);
+    for (const g of groups) {
+      const text = g.join('\n');
+      const key = 'tb:' + hash(from + to + text);
+      let hit = null;
+      try { hit = await DB.get(key); } catch (e) { /* ignore */ }
+      if (!hit) {
+        let j = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          let r = null;
+          try { r = await fetch(MT + '?' + new URLSearchParams({ q: text, langpair: from + '|' + to })); }
+          catch (e) { await wait(1500 + attempt * 2000); continue; }
+          if (r.ok) { j = await r.json(); break; }
+          if (r.status !== 429 && r.status < 500) break;
+          await wait(1500 + attempt * 2500);
+        }
+        const t = j && j.responseData && j.responseData.translatedText;
+        if (t && !/MYMEMORY WARNING|QUOTA|AVAILABLE FREE TRANSLATIONS/i.test(t)) {
+          hit = unentities(t);
+          try { DB.set(key, hit); } catch (e) { /* ignore */ }
+        }
+      }
+      if (hit) {
+        const parts = String(hit).split('\n').map(x => x.trim());
+        if (parts.length === g.length) g.forEach((src, i) => { if (parts[i]) out.set(src, parts[i]); });
+      }
+      await wait(150);
+    }
+    return out;
+  }
   function untranslated(book) {
     const out = [];
     for (const c of book.chapters) for (const p of c.paras) for (const s of p) if (!s.es || !s.en) out.push(s);
@@ -397,11 +452,13 @@ const Online = (() => {
     busy.running = true;
     let got = 0;
     try {
-      for (const s of list) {
-        const toEs = !s.es, src = s.es || s.en;
-        const out = await mtOne(src, toEs ? 'en' : 'es', toEs ? 'es' : 'en');
+      /* a page is one request, not eight */
+      const toEs = !list[0].es;
+      const group = list.filter(s => (!s.es) === toEs);
+      const res = await mtBatch(group.map(s => s.es || s.en), toEs ? 'en' : 'es', toEs ? 'es' : 'en');
+      for (const s of group) {
+        const out = res.get(clean(s.es || s.en));
         if (out) { if (toEs) s.es = out; else s.en = out; got++; }
-        await wait(40);
       }
     } catch (e) { /* offline, quota or a hiccup: the page keeps what it has */ }
     busy.running = false;
@@ -416,29 +473,46 @@ const Online = (() => {
     job.done = 0;
     job.pct = job.total ? 0 : 100;
     if (!job.total) return;
-    let n = 0;
-    for (const s of queue) {
-      if (job.cancelled) break;
-      if (n >= (job.limit || BATCH)) { job.more = queue.length > n; break; }
-      const toEs = !s.es;
-      const src = s.es || s.en;
-      try {
-        const out = await mtOne(src, toEs ? 'en' : 'es', toEs ? 'es' : 'en');
-        if (out) { if (toEs) s.es = out; else s.en = out; job.done++; }
-      } catch (e) {
-        if (e.quota) { job.quota = true; break; }
-        await wait(300);
+    const limit = job.limit || BATCH;
+    let i = 0, sinceStore = 0;
+    while (i < queue.length && !job.cancelled && job.done < limit) {
+      const toEs = !queue[i].es;
+      const from = toEs ? 'en' : 'es', to = toEs ? 'es' : 'en';
+      /* a group of sentences going the same way, about one request's worth */
+      const group = [];
+      let chars = 0;
+      while (i < queue.length && group.length < 12 && job.done + group.length < limit) {
+        const s = queue[i];
+        if ((!s.es) !== toEs) break;
+        const src = clean(s.es || s.en);
+        if (chars + src.length > 400 && group.length) break;
+        group.push(s); chars += src.length + 1; i++;
       }
-      n++;
-      if (n % 4 === 0) {
-        job.pct = Math.min(100, Math.round((job.base + job.done) / (job.all || job.total) * 100));
-        renderJob();
-        if (n % 24 === 0) await store(book);
+      if (!group.length) { i++; continue; }
+      let res = new Map();
+      try { res = await mtBatch(group.map(s => s.es || s.en), from, to); } catch (e) { /* handled below */ }
+      let got = 0;
+      for (const s of group) {
+        const out = res.get(clean(s.es || s.en));
+        if (out) { if (toEs) s.es = out; else s.en = out; job.done++; got++; }
       }
-      await wait(50);
+      /* anything the batch did not come back with is tried on its own */
+      for (const s of group) {
+        if (res.get(clean(s.es || s.en))) continue;
+        try {
+          const out = await mtOne(s.es || s.en, from, to);
+          if (out) { if (toEs) s.es = out; else s.en = out; job.done++; got++; }
+        } catch (e) { /* leave it for the next run */ }
+      }
+      if (!got) { job.quota = true; break; }      // the service refused the whole group
+      sinceStore += group.length;
+      job.pct = Math.min(100, Math.round((job.base + job.done) / (job.all || job.total) * 100));
+      renderJob();
+      if (sinceStore >= 24) { sinceStore = 0; await store(book); }
+      await wait(80);
     }
     job.pct = Math.min(100, Math.round((job.base + job.done) / (job.all || job.total || 1) * 100));
-    if (job.done >= job.total) job.more = false;
+    job.more = job.done < job.total;
     await store(book);
   }
   let jobChain = Promise.resolve();
@@ -593,6 +667,7 @@ const Online = (() => {
       ${st.loading ? '<p class="small">Buscando en el catálogo…</p>' : ''}
       ${st.results === null ? `<div class="chips"><button class="chip alt" data-act="aoTry" data-q="cuentos">cuentos</button><button class="chip alt" data-act="aoTry" data-q="fábulas">fábulas</button><button class="chip alt" data-act="aoTry" data-q="aventuras">aventuras</button><button class="chip alt" data-act="aoTry" data-q="poesía">poesía</button><button class="chip alt" data-act="aoTry" data-q="misterio">misterio</button></div>` : ''}
       ${st.err ? `<p class="note">${esc(st.err)}</p>` : ''}
+      ${st.langMiss && st.results && st.results.length ? '<p class="small">No free book in that language came back, so the rest of the catalogue is shown.</p>' : ''}
       ${st.results && st.results.length && st.pair ? `<p class="small">${st.pair.title ? `Buscando «${esc(st.pair.title)}» de ${esc(st.pair.author)}.` : `Libros de ${esc(st.pair.author)}.`}</p>` : ''}
       ${st.results && st.results.length ? `<div class="ao-list">${st.results.map((d, i) => `<div class="ao-row">
           <div class="ao-t"><b>${esc(d.title)}</b><small>${esc(d.author || 'Anónimo')}${d.year ? ' · ' + d.year : ''}${d.pages ? ' · ' + d.pages + ' págs.' : ''}</small></div>
@@ -633,6 +708,8 @@ const Online = (() => {
 
   return {
     open, search, add, remove, resume, load, render, renderJob, warmPage, untranslated, st,
+    /* one word, for the reader's word panel when the offline dictionary is missing it */
+    gloss: (word, from, to) => mtOne(word, from, to),
     translatedPct, translatedCount, sentencesOfBook, cancel: () => { if (st.job) st.job.cancelled = true; }
   };
 })();

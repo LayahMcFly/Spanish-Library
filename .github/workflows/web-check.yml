@@ -1,0 +1,67 @@
+name: Web app check
+
+# Everything here runs on the built files in www/ and docs/, so a change that forgets
+# tools/build.py, leaves docs/ stale, or breaks a script is caught before it reaches a phone.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Build, mirror and syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Every script parses
+        run: |
+          set -e
+          for f in www/js/*.js tools/*.js; do node --check "$f"; done
+
+      - name: Version numbers agree
+        run: |
+          python3 - <<'PY'
+          import json, re, sys
+          app = re.search(r"APP_VERSION = '([^']+)'", open('www/js/core.js').read()).group(1)
+          ver = json.load(open('www/version.json'))['version']
+          sw = re.search(r"const VERSION = '([^']+)'", open('www/sw.js').read()).group(1)
+          print('core.js', app, '· version.json', ver, '· sw.js', sw)
+          sys.exit(0 if app == ver == sw else 1)
+          PY
+
+      - name: Rebuilding changes nothing (the service worker and the mirror are current)
+        run: |
+          python3 tools/build.py
+          git diff --exit-code -- www/sw.js www/version.json docs
+
+      - name: docs/ is exactly www/
+        run: diff -r www docs
+
+  browser:
+    name: Browser smoke (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true          # advisory until it has a history of passing on the runner
+    needs: check
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm install --no-audit --no-fund --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+
+      - name: Smoke the screens
+        run: node tests/ci-smoke.mjs

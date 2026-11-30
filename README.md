@@ -91,6 +91,23 @@ Settings is split into seven short sections — Reading, Language, Sound, Librar
 
 The **Language** section has one choice: *Language you read in* (Español or English). The big line in the reader is that language and the other one waits underneath; the 🔊 buttons and the Test-the-voice button read the line you picked. Books brought in from the internet still fill both sides as they translate, so switching later costs nothing. Word help, the dictionary, the tutor and the quizzes explain Spanish either way.
 
+## Search, translation and word help (v1.12.0)
+
+- **Search ranks what you asked for.** Results are scored by how much of the typed title and creator appears in each one, so the edition you meant comes first instead of a look-alike, and duplicate editions of the same book are collapsed to one row. The language chips now filter for real: they keep the books whose editions list that language, and if that would empty the list the rest of the catalogue is shown with a line saying so.
+- **Translation goes in batches.** The translator accepts several sentences at once and keeps the line breaks, so a group of up to about 400 characters goes in one request and the answer is split again. A page you open is one request instead of eight, and a whole book needs a small fraction of the calls it used to, which matters because the free service is rate limited. Anything a batch comes back without is retried one sentence at a time, and every sentence is still cached on its own.
+- **Words in imported books can be looked up.** The built-in dictionary only knows the hand-written stories, so a word from an internet book used to be a dead end. The word panel now offers one lookup for that word (only the word is sent), keeps the answer with the word, and lets it be saved to the notebook like any other word.
+
+## Checks in CI (v1.12.0)
+
+`.github/workflows/web-check.yml` runs on every push and pull request:
+
+- every script parses (`node --check`);
+- `APP_VERSION`, `version.json` and the service worker's cache version agree;
+- `tools/build.py` changes nothing, i.e. the service worker and the `docs/` mirror match `www/`;
+- `docs/` is byte-identical to `www/`.
+
+A second, advisory job installs Playwright and runs `tests/ci-smoke.mjs`, which serves `www/` and checks the library, the seven settings sections, the version in the footer, and that the online sheet opens with its two boxes — the regression that once reached a phone. It makes no network calls, so it is safe on a runner; it is marked `continue-on-error` until it has a history of passing there.
+
 ## Known limits
 
 - Chapters are short: about 100 to 300 words for most books, not 800 to 1500.

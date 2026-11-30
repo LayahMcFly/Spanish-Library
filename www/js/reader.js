@@ -203,12 +203,33 @@ const Reader = (() => {
     const note = s.note && (s.note.toLowerCase().includes(`"${lw}"`) || s.note.toLowerCase().includes(`"${e.lemma}"`)) ? s.note : '';
     return { text: parts.join(' '), note };
   }
+  /* Words in a book brought in from the internet are not in the built-in dictionary, which only
+     knows the hand-written stories. Rather than a dead end, offer one word from the translator,
+     keep it once it arrives, and let it be saved to the notebook like any other word. */
+  const glossCache = {};
+  function unknownWordSheet(lw, s, rec) {
+    const enFirst = S.lang === 'en';
+    const known = (rec && rec.en) || glossCache[lw] || '';
+    const sent = s || (R.ctxWord && R.ctxWord.s) || null;
+    const saved = !!(rec && rec.saved);
+    openSheet(`<div class="shead"><span class="label">Word</span><button class="x" data-act="closeSheet" aria-label="Close">✕</button></div>
+      <div class="whead"><h2 class="wword">${esc(lw)}</h2><button class="iconbtn" data-act="speakWord" aria-label="Pronounce">🔊</button></div>
+      ${known
+        ? `<dl class="wdl"><div><dt>${enFirst ? 'Español' : 'English'}</dt><dd>${esc(known)}</dd></div>
+            <div><dt>Where it came from</dt><dd>Translated here and kept with this word; it is not in the built-in dictionary.</dd></div></dl>`
+        : `<p class="small">This word is not in the built-in dictionary, which only knows the hand-written stories. Look it up once — only the word leaves your device — and it is kept for good.</p>`}
+      ${sent ? `<div class="exbox"><span class="label">In this sentence</span><p class="es">${esc(sent.es || sent.en || '')}</p><p class="en">${esc(sent.en || '')}</p></div>` : ''}
+      <div class="row wrap">
+        ${known ? `<button class="btn ${saved ? 'gold on' : 'primary'}" data-act="saveWord">${saved ? '★ Saved to notebook' : '☆ Save to vocabulary'}</button>`
+          : `<button class="btn primary" data-act="lookWord" data-w="${esc(lw)}">Look the word up</button>`}
+        ${known ? `<button class="btn ghost" data-act="lookWord" data-w="${esc(lw)}">Look up again</button>` : ''}
+      </div>`, 'passive');
+  }
+
   function wordSheet(lw, s) {
     const e = lookup(lw), rec = Know.sync(ST.words[lw] || { form: lw, saved: false, learned: false });
     const w = R.ctxWord || { idx: 0 };
-    if (!e) {
-      openSheet(`<div class="shead"><span class="label">Word</span><button class="x" data-act="closeSheet">✕</button></div><h2 class="wword">${esc(lw)}</h2><p>This word is not in the offline dictionary yet.</p>`, 'passive'); return;
-    }
+    if (!e) return unknownWordSheet(lw, s, rec);
     const ex = exampleFor(lw, s), cx = contextExplain(e, lw, s, w.idx);
     const st = rec.learned ? ['learned', 'Learned'] : rec.saved ? ['saved', 'In your notebook'] : ['new', 'Not saved'];
     const book = rec.book ? bookById(rec.book) : null;
@@ -280,6 +301,26 @@ const Reader = (() => {
   ACT.kwWord = (el) => { const lw = el.dataset.w; const s = SENTS_BY_LEMMA[LEX[lw].lemma]; R.ctxWord = { lw, s: s ? s[0] : null, idx: 0 }; const pg = pagesOf(bookById(R.book), R.ch)[R.page]; const first = pg.flat().find(x => tokens(x.es).some(t => t.lw === lw)) || (s && s[0]); R.ctxWord.s = first; R.ctxWord.idx = tokens(first.es).findIndex(t => t.lw === lw); markSel(first.id, $(`.sent[data-id="${first.id}"] .w[data-w="${lw}"]`)); if (!ST.words[lw]) { const e = lookup(lw); ST.words[lw] = { form: lw, lemma: e.lemma, pos: e.pos, en: e.gloss, lemEn: e.en, book: first.book, ch: first.ch, sid: first.id, saved: false, learned: false, review: false, score: 0, plain: 0, helps: 0, ts: Date.now() }; save(); refreshHL(); } markHelped(first, lw); wordSheet(lw, first); };
   function mutateWord(fn) { const lw = R.ctxWord.lw; const w = ST.words[lw]; if (!w) return; fn(w, lw); save(); refreshHL(); wordSheet(lw, R.ctxWord.s); }
   ACT.saveWord = () => mutateWord(w => { w.saved = !w.saved; if (w.saved) sfx('ok'); });
+  ACT.lookWord = async el => {
+    const lw = el.dataset.w;
+    const enFirst = S.lang === 'en';
+    const from = enFirst ? 'en' : 'es', to = enFirst ? 'es' : 'en';
+    const label = el.textContent;
+    el.disabled = true; el.textContent = 'Looking it up…';
+    try {
+      const out = await Online.gloss(lw, from, to);
+      if (!out) throw new Error('none');
+      glossCache[lw] = out;
+      const rec = ST.words[lw];
+      if (rec) { rec.en = out; rec.gloss = out; rec.online = true; save(); }
+      unknownWordSheet(lw, (R.ctxWord && R.ctxWord.s) || null, rec);
+    } catch (e) {
+      el.disabled = false; el.textContent = label;
+      toast(navigator.onLine === false
+        ? 'You are offline: connect once and this word can be looked up.'
+        : 'That word could not be looked up. Try again in a moment.');
+    }
+  };
   ACT.removeWord = () => { const lw = R.ctxWord.lw; delete ST.words[lw]; save(); refreshHL(); closeSheet(); };
   ACT.readSettings = () => { openSheet(`<div class="shead"><span class="label">Reading settings</span><button class="x" data-act="closeSheet">✕</button></div>${Controls.html(['mode', 'assist', 'tapMode', 'esSize', 'enSize', 'lineH', 'width', 'sentHL', 'vocabHL'])}`, ''); };
 
