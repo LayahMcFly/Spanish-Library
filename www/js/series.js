@@ -229,7 +229,8 @@ const Series = (() => {
   };
   const shotsOf = c => SHOTS[c] || [{ at: 0, bg: c % 12, cast: [], place: '' }];
   function shotAt(c, i) { let cur = shotsOf(c)[0]; for (const s of shotsOf(c)) if (i >= s.at) cur = s; return cur; }
-  const castHTML = list => `<svg class="epcast" viewBox="0 0 400 225" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${(list || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.7).toFixed(1))).join('')}<g class="eplinks"></g></svg>`;
+  const castInner = list => (list || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.7).toFixed(1))).join('') + '<g class="eplinks"></g>';
+  const castHTML = list => `<svg class="epcast" viewBox="0 0 400 225" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${castInner(list)}</svg>`;
 
   /* ───────────── the player ───────────── */
   const P = { c: 0, i: 0, list: [], playing: false, timer: null, speakOn: ST.seriesVoice !== false, shot: null, layer: 0, speakers: [], lastWho: null, lastM: null, lastF: null, focus: null };
@@ -466,12 +467,15 @@ const Series = (() => {
         if (end <= at) start = end; else break;
       }
       let before = null, after = null;
+      /* the after-window must not reach across a comma into the next clause */
+      const rest = t.slice(at + 1).search(/(\s+y\s+|\s+pero\s+|,\s*|;\s*|\.\s*)/);
+      const clauseEnd = rest < 0 ? t.length : at + 1 + rest;
       /* a name right after the verb is only the subject if no preposition introduces it:
          «se sentaron con los gemelos» is the parents sitting, not the twins */
       const objectish = x => /(^|[^a-z])(con|a|de|para|por|en|al|del|sin|hacia|sobre)\s+$/.test(t.slice(Math.max(0, x.at - 9), x.at));
       list.forEach(x => {
         if (x.at >= start && x.end <= at + 2 && (!before || x.at > before.at)) before = x;
-        if (x.at >= at && x.at - at < 18 && !objectish(x) && (!after || x.at < after.at)) after = x;
+        if (x.at >= at && x.at - at < 18 && x.at < clauseEnd && !objectish(x) && (!after || x.at < after.at)) after = x;
       });
       if (before) return before.ids;
       if (after) return after.ids;
@@ -556,7 +560,10 @@ const Series = (() => {
         }
         /* «…», dijo con una sonrisa: the smile belongs to whoever spoke, and if that
            person is not drawn it is nobody here — not the whole room */
-        if (!who.length && /[«»"]/.test(text || '') && !(P.speakers && P.speakers.length)) return;
+        if (!who.length && /[«»\"]/.test(text || '') && !(P.speakers && P.speakers.length)) return;
+        /* a stranger the story names but the shot does not draw («una señora mayor») smiles,
+           not the nearest figure standing there */
+        if (!who.length && /\b(una|un|otra|otro|la|el) (señora|senora|mujer|hombre|muchacha|muchacho|joven|anciana|anciano|gente|personas?|guardias?|soldados?|criada|cocinera|vecina|vecino)\b/.test(t)) return;
         if (!who.length && P.focus && ids.includes(P.focus)) who = [P.focus];   // «no sonreía casi nunca»: the one the story is with
         if (!who.length && elsewhere()) return;
         (who.length ? who : (P.speakers && P.speakers.length ? P.speakers : ids)).forEach(id => put(id, kind));
@@ -688,7 +695,7 @@ const Series = (() => {
     P.shot = shot;
     if (first) setBgNow(shot.bg); else fadeBg(shot.bg);
     const cast = $('.epcast');
-    if (cast) { cast.innerHTML = '' + (shot.cast || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.7).toFixed(1))).join('') + '<g class="eplinks"></g>'; }
+    if (cast) cast.innerHTML = castInner(shot.cast);
     if (!first) chyron(shot.place);
     $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
   }

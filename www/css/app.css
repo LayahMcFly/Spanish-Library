@@ -436,11 +436,11 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 /* ── what the sentence says they are doing ── */
 .actor.x-hug .act-bob{animation:embrace 3.6s ease-in-out infinite}
 .actor.x-hug{transition:transform 1.1s cubic-bezier(.4,.9,.3,1)}
-/* the arm nearest the other person goes round their back, and a heart beats over the pair */
-.actor.x-hug.f-r .act-arm-r{animation:none;transform:rotate(-96deg)}
-.actor.x-hug.f-l .act-arm-l{animation:none;transform:rotate(96deg)}
-.actor.x-hug.f-r .act-arm-r .act-fore{transform:rotate(-22deg)}
-.actor.x-hug.f-l .act-arm-l .act-fore{transform:rotate(22deg)}
+/* the arm nearest the other person slides around their waist, and a heart beats above */
+.actor.x-hug.f-r .act-arm-r{animation:none;transform:rotate(-62deg)}
+.actor.x-hug.f-l .act-arm-l{animation:none;transform:rotate(62deg)}
+.actor.x-hug.f-r .act-arm-r .act-fore{transform:rotate(-18deg)}
+.actor.x-hug.f-l .act-arm-l .act-fore{transform:rotate(18deg)}
 .epheart{transform-box:fill-box;transform-origin:center;animation:beat 2.4s ease-in-out infinite}
 @keyframes beat{0%,100%{transform:scale(1)}18%{transform:scale(1.14)}34%{transform:scale(1)}50%{transform:scale(1.09)}}
 @keyframes embrace{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.4px)}}
@@ -490,20 +490,20 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 .actor.x-jump .act-shadow{animation:hopShadow 1.15s ease-in-out infinite}
 @keyframes hop{0%,100%{transform:translateY(0) scaleY(1)}16%{transform:translateY(2px) scaleY(.96)}40%{transform:translateY(-19px) scaleY(1.03)}60%{transform:translateY(-15px)}82%{transform:translateY(0)}}
 @keyframes hopShadow{0%,100%{transform:scale(1);opacity:1}40%{transform:scale(.78);opacity:.5}82%{transform:scale(1);opacity:1}}
-/* sitting on the floor: a skirt pools over folded legs, trousers fold forward */
+/* sitting: the body folds down towards the floor without pushing the hem through it */
 .actor.x-sit .act-shadow{transform:scaleX(1.34)}
-.actor.x-sit .act-bob{animation:none;transform:translateY(20px) scaleY(.94)}
+.actor.x-sit .act-bob{animation:none;transform:translateY(8px) scaleY(.94)}
 .actor.x-sit .act-leg{transform:rotate(80deg)}
 .actor.x-sit.dressy .act-leg{opacity:0}
-.actor.x-sit.dressy .act-bob{transform:translateY(24px) scaleY(.9)}
-.actor.x-crouch .act-bob{animation:none;transform:translateY(17px) scaleY(.88)}
+.actor.x-sit.dressy .act-bob{transform:scale(1.1,.72)}
+.actor.x-crouch .act-bob{animation:none;transform:translateY(10px) scaleY(.86)}
 .actor.x-crouch .act-leg{transform:rotate(34deg)}
 .actor.x-crouch.dressy .act-leg{opacity:0}
-.actor.x-lean .act-bob{animation:none;transform:translate(15px,1px)}
-.actor.x-lean.f-l .act-bob{transform:translate(-15px,1px)}
+.actor.x-lean .act-bob{animation:none;transform:translate(22px,1px)}
+.actor.x-lean.f-l .act-bob{transform:translate(-22px,1px)}
 .actor.x-lean .act-head{animation:none}
-.actor.x-lean.f-r .act-head{transform:rotate(26deg) translate(3px,2px)}
-.actor.x-lean.f-l .act-head{transform:rotate(-26deg) translate(-3px,2px)}
+.actor.x-lean.f-r .act-head{transform:rotate(34deg) translate(4px,3px)}
+.actor.x-lean.f-l .act-head{transform:rotate(-34deg) translate(-4px,3px)}
 .actor.x-shiver{animation:shiver .17s linear infinite}
 @keyframes shiver{0%,100%{transform:translateX(-1.2px)}50%{transform:translateX(1.2px)}}
 .actor.x-sleep .act-eyes{display:none}
