@@ -515,16 +515,10 @@ const Series = (() => {
     </section>`);
   }
 
-  /* one episode, as it appears in a row */
-  const epCard = (ch, i) => {
-    const q = quizOf(i), w = watched(i), tag = q.done ? `Quiz ${q.best}%` : w ? 'Visto' : '';
-    return `<a class="nfcard" href="#/series/${STORY.book}/${i}"><div class="nfthumb"><img src="${STORY.bg(shotAt(i, 0).bg)}" alt="" loading="lazy"><span class="nfnum">${i + 1}</span><span class="nfdur">${mins(sentsOf(i).length)} min</span>${tag ? `<span class="nfscore">${tag}</span>` : ''}</div><b>${esc(ch.title)}</b><small>${esc(ch.titleEn)}</small></a>`;
-  };
-
   /* ───────────── the section: the home, rows of every story ─────────────
      This is the shelf you land on, not any one title's page: a featured story,
-     then the posters, then what to watch next, then the episodes of the one
-     series that exists. Tapping a title opens its own page. */
+     then the posters of every story. No episode belongs here: the episodes of a
+     story live on its own page, one tap away. */
   function render() {
     stop();
     const b = book();
@@ -532,7 +526,6 @@ const Series = (() => {
     const eps = b.chapters, seen = eps.filter((_, i) => watched(i)).length;
     const totalMin = mins(eps.reduce((n, _, i) => n + sentsOf(i).length, 0));
     const resume = seen ? Math.max(0, eps.findIndex((_, i) => !watched(i))) : 0;
-    const upNext = eps.map((ch, i) => ({ ch, i })).filter(x => !watched(x.i)).slice(0, 6);
     const shelf = BOOKS.filter(x => !x.imported).length;
     setMain(`<section class="series nf nfhome">
       <div class="nfbar"><span>Series</span><small>${shelf} historias · 1 en vídeo</small></div>
@@ -552,10 +545,6 @@ const Series = (() => {
         </div></div>
       <div class="nfhead"><h2 class="nfh2">Series</h2><span class="nfcount">1 en vídeo · ${shelf - 1} en preparación</span></div>
       ${posterRow(null)}
-      ${seen && upNext.length ? `<div class="nfhead"><h2 class="nfh2">A continuación</h2><span class="nfcount">Episodio ${upNext[0].i + 1}</span></div>
-        <div class="nfrow">${upNext.map(x => epCard(x.ch, x.i)).join('')}</div>` : ''}
-      <div class="nfhead"><h2 class="nfh2">Episodios</h2><span class="nfcount">${esc(STORY.title)}</span></div>
-      <div class="nfrow">${eps.map((ch, i) => epCard(ch, i)).join('')}</div>
       <p class="nffoot">Una serie ya está en vídeo; las demás historias se pueden leer hoy y tendrán su serie capítulo a capítulo. Toca un póster para abrir su ficha.</p>
     </section>`);
   }
