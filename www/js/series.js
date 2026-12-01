@@ -17,58 +17,137 @@ const Series = (() => {
   /* ───────────── the cast ─────────────
      The characters are drawn here, not painted into the backdrops, so they are the same
      people in every episode: same face, same clothes, same colours. Feet sit at y = 0. */
-  const PAL = {
-    isabella: { skin: '#f4cba8', hair: '#91462c', cloth: '#c05469', cloth2: '#a8435a', trim: '#f2e3bf', legs: '#f4cba8', type: 'dress', crown: true, hairStyle: 'long' },
-    alejandro: { skin: '#eec19c', hair: '#4a2d20', cloth: '#6f2033', cloth2: '#5f1a2b', belt: '#c9a24d', trim: '#e7c884', legs: '#4a3a34', type: 'tunic', crown: true, hairStyle: 'short', cape: true, beard: true },
-    emilia: { skin: '#f4cba8', hair: '#2f2320', cloth: '#4f7f78', cloth2: '#3d6a63', trim: '#f3e6c8', legs: '#f4cba8', type: 'dress', hairStyle: 'braids', apron: true },
-    lucas: { skin: '#f0c39c', hair: '#2f2320', cloth: '#e9d9bb', cloth2: '#8a5a3a', trim: '#8a5a3a', legs: '#4a3a34', type: 'tunic', hairStyle: 'short' },
-    ricardo: { skin: '#e8bda0', hair: '#9d9d9d', cloth: '#3a3340', cloth2: '#241f2b', trim: '#c9a24d', legs: '#241f2b', type: 'tunic', hairStyle: 'short', cape: true, collar: true, beard: true }
-  };
   const INK = '#3a2018';
+  const PAL = {
+    isabella: { skin: '#f4cba8', skin2: '#dda985', hair: '#91462c', hair2: '#b2613d', cloth: '#c05469', cloth2: '#a8435a', trim: '#f2e3bf', legs: '#f4cba8', boot: '#5b3a2a', type: 'dress', crown: true, hairStyle: 'long' },
+    alejandro: { skin: '#eec19c', skin2: '#d6a17d', hair: '#4a2d20', hair2: '#63402c', cloth: '#6f2033', cloth2: '#5a1828', belt: '#c9a24d', trim: '#e7c884', legs: '#4a3a34', boot: '#2b1f1a', type: 'tunic', crown: true, hairStyle: 'short', cape: true, beard: true },
+    emilia: { skin: '#f4cba8', skin2: '#dda985', hair: '#2f2320', hair2: '#4a3830', cloth: '#4f7f78', cloth2: '#3d6a63', trim: '#f3e6c8', legs: '#f4cba8', boot: '#5b3a2a', type: 'dress', hairStyle: 'braids', apron: true },
+    lucas: { skin: '#f0c39c', skin2: '#d8a17d', hair: '#2f2320', hair2: '#4a3830', cloth: '#e9d9bb', cloth2: '#8a5a3a', belt: '#8a5a3a', trim: '#8a5a3a', legs: '#4a3a34', boot: '#2b1f1a', type: 'tunic', hairStyle: 'short' },
+    ricardo: { skin: '#e8bda0', skin2: '#cfa080', hair: '#9d9d9d', hair2: '#bcbcbc', cloth: '#3a3340', cloth2: '#241f2b', trim: '#c9a24d', legs: '#241f2b', boot: '#191519', type: 'tunic', hairStyle: 'short', cape: true, collar: true, beard: true, stern: true }
+  };
 
+  /* A figure is built in layers, feet at y = 0: shadow, cape, legs, body, two arms with an
+     elbow and a hand, then the head on top (hair, brows, eyes with whites, nose, lips, and
+     the props the action needs: tears, a book, a crown, a cup). The CSS keeps it alive. */
   function actor(id, x, s, delay) {
     const p = PAL[id]; if (!p) return '';
-    const dress = p.type === 'dress';
-    /* hair behind the head, hair falling over the shoulders in front, and a fringe */
-    const hairBack = p.hairStyle === 'long' ? `<ellipse cx="0" cy="-150" rx="28" ry="31" fill="${p.hair}"/>` : '';
-    const hairOver = p.hairStyle === 'long'
-      ? `<path d="M-27 -160 q-6 34 -3 56 q6 4 12 0 q-4 -26 1 -52 z" fill="${p.hair}"/><path d="M27 -160 q6 34 3 56 q-6 4 -12 0 q4 -26 -1 -52 z" fill="${p.hair}"/>`
-      : p.hairStyle === 'braids'
-        ? `<rect x="-36" y="-150" width="12" height="46" rx="6" fill="${p.hair}" stroke="${INK}" stroke-width="1.5"/><rect x="24" y="-150" width="12" height="46" rx="6" fill="${p.hair}" stroke="${INK}" stroke-width="1.5"/>`
-        : '';
-    const hairFront = `<path d="M-25 -151 a25 26 0 0 1 50 0 q-8 -6 -25 -6 q-17 0 -25 6 z" fill="${p.hair}" stroke="${INK}" stroke-width="2"/>`;
-    const beard = p.beard ? `<path d="M-15 -138 q15 17 30 0 q-3 17 -15 17 q-12 0 -15 -17 z" fill="${p.hair}" stroke="${INK}" stroke-width="1.5"/>` : '';
-    const cape = p.cape ? `<path d="M-30 -126 q-16 60 -18 122 h96 q-2 -62 -18 -122 z" fill="${p.cloth2}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>` : '';
-    const body = dress
-      ? `<path d="M-30 -34 L30 -34 L24 -124 L-24 -124 Z" fill="${p.cloth}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>` +
-        (p.apron ? `<path d="M-15 -34 L15 -34 L10 -90 L-10 -90 Z" fill="#f7ecd6" stroke="${INK}" stroke-width="2"/>` : '')
-      : `<rect x="-24" y="-124" width="48" height="90" rx="9" fill="${p.cloth}" stroke="${INK}" stroke-width="3"/>` +
-        `<rect x="-25" y="-72" width="50" height="10" rx="3" fill="${p.belt || p.cloth2}"/>` +
-        (p.collar ? `<path d="M-20 -124 l20 16 l20 -16 z" fill="${p.cloth2}" stroke="${INK}" stroke-width="2"/>` : '');
-    const legs = dress ? '' :
-      `<rect x="-16" y="-40" width="13" height="38" rx="6" fill="${p.legs}" stroke="${INK}" stroke-width="2.5"/>` +
-      `<rect x="3" y="-40" width="13" height="38" rx="6" fill="${p.legs}" stroke="${INK}" stroke-width="2.5"/>`;
-    const crown = p.crown
-      ? `<path d="M-17 -182 l0 -12 l8 7 l9 -13 l9 13 l8 -7 l0 12 z" fill="${p.trim}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`
+    const dress = p.type === 'dress', boot = p.boot || '#3a2a22';
+    const d = n => (Number(delay) + n).toFixed(2);
+    const long = p.hairStyle === 'long', braids = p.hairStyle === 'braids';
+
+    const hairBack = long ? `<ellipse cx="0" cy="-150" rx="28.5" ry="32" fill="${p.hair}"/>` : '';
+    const hairSide = long
+      ? `<path d="M-25 -166 q-8 24 -5 44 q2 13 9 15 q-6 -26 0 -59z" fill="${p.hair}"/>
+         <path d="M25 -166 q8 24 5 44 q-2 13 -9 15 q6 -26 0 -59z" fill="${p.hair}"/>`
+      : braids
+        ? `<g stroke="${INK}" stroke-width="1.5">
+             <rect x="-34" y="-159" width="11" height="26" rx="5.5" fill="${p.hair}"/>
+             <rect x="-33.6" y="-135" width="10.4" height="22" rx="5" fill="${p.hair2}"/>
+             <rect x="-33.2" y="-114" width="9.4" height="16" rx="4.6" fill="${p.hair}"/>
+             <rect x="23" y="-159" width="11" height="26" rx="5.5" fill="${p.hair}"/>
+             <rect x="23.2" y="-135" width="10.4" height="22" rx="5" fill="${p.hair2}"/>
+             <rect x="23.8" y="-114" width="9.4" height="16" rx="4.6" fill="${p.hair}"/>
+           </g>`
+        : `<path d="M-23 -161 q-2 8 2 13" stroke="${p.hair}" stroke-width="5" fill="none" stroke-linecap="round"/>
+           <path d="M23 -161 q2 8 -2 13" stroke="${p.hair}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+    const hairFront = `<path d="M-24 -154 q0 -24 24 -24 q24 0 24 24 q-8 -12 -24 -12 q-16 0 -24 12z" fill="${p.hair}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M-15 -170 q9 -6 17 -4 q-9 2 -13 8z" fill="${p.hair2}" opacity=".55"/>`;
+    const beard = p.beard
+      ? (id === 'ricardo'
+        ? `<path d="M-7.5 -137.5 q7.5 -3.6 15 0 q-7.5 3.2 -15 0z" fill="${p.hair}"/>
+           <path d="M-5 -129 q5 5 10 0 q-2 9 -5 9 q-3 0 -5 -9z" fill="${p.hair}" stroke="${INK}" stroke-width="1.2"/>`
+        : `<path d="M-20.5 -146 q1 22 20.5 22 q19.5 0 20.5 -22 q-6 9 -20.5 9 q-14.5 0 -20.5 -9z" fill="${p.hair}" stroke="${INK}" stroke-width="1.6"/>
+           <path d="M-8 -137.5 q8 -3.4 16 0 q-8 3 -16 0z" fill="${p.hair}"/>`)
       : '';
-    return `<g class="actor" data-id="${id}" style="--d:${delay}s" transform="translate(${x},212) scale(${s})">
-      <ellipse class="act-shadow" cx="2" cy="2" rx="40" ry="8"/>
-      <g class="act-bob" style="animation-delay:${delay}s">
-        ${cape}
-        ${hairBack}
-        ${body}
-        ${hairOver}
-        ${legs}
-        <ellipse cx="-13" cy="0" rx="13" ry="6" fill="${INK}"/><ellipse cx="13" cy="0" rx="13" ry="6" fill="${INK}"/>
-        <g class="act-arm act-arm-l"><rect x="-38" y="-118" width="13" height="56" rx="6.5" fill="${p.cloth}" stroke="${INK}" stroke-width="2.5"/></g>
-        <g class="act-arm act-arm-r"><rect x="25" y="-118" width="13" height="56" rx="6.5" fill="${p.cloth}" stroke="${INK}" stroke-width="2.5"/></g>
-        <g class="act-head">
-          <circle cx="0" cy="-150" r="25" fill="${p.skin}" stroke="${INK}" stroke-width="3"/>
-          ${hairFront}
-          <g class="act-eyes"><ellipse cx="-9" cy="-153" rx="3" ry="4.2" fill="${INK}"/><ellipse cx="9" cy="-153" rx="3" ry="4.2" fill="${INK}"/></g>
-          ${beard}
-          <ellipse class="act-mouth" cx="0" cy="-134" rx="5" ry="2.8" fill="${INK}"/>
-          ${crown}
+    const crown = p.crown
+      ? `<g class="act-crowng"><path d="M-15 -176 l-1 -13 l8 7 l8 -12 l8 12 l8 -7 l-1 13z" fill="${p.trim}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+         <rect x="-15.5" y="-178" width="31" height="5.4" rx="2" fill="${p.trim}" stroke="${INK}" stroke-width="1.5"/>
+         <circle cx="0" cy="-175.4" r="2.1" fill="#b8495f"/></g>`
+      : '';
+    const gift = `<g class="act-gift"><path d="M-13 -186 l-1 -11 l6 5 l8 -11 l8 11 l6 -5 l-1 11z" fill="#e7c884" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><circle cx="0" cy="-183" r="2" fill="#b8495f"/></g>`;
+    const tears = `<g class="act-tears"><path d="M-14 -147 q-1.5 4.2 0 7 q1.7 -2.6 0 -7z" fill="#bfe3f4" stroke="#7fb4cd" stroke-width=".5"/><path d="M14 -147 q-1.5 4.2 0 7 q1.7 -2.6 0 -7z" fill="#bfe3f4" stroke="#7fb4cd" stroke-width=".5"/></g>`;
+    const zzz = `<g class="act-zzz"><text x="15" y="-176" font-size="16" font-family="Georgia,serif" font-weight="700" fill="#fdf6e9" stroke="${INK}" stroke-width=".5">z</text><text x="27" y="-187" font-size="12" font-family="Georgia,serif" font-weight="700" fill="#fdf6e9" stroke="${INK}" stroke-width=".4">z</text><text x="35" y="-196" font-size="8.5" font-family="Georgia,serif" font-weight="700" fill="#fdf6e9" stroke="${INK}" stroke-width=".35">z</text></g>`;
+
+    const cape = p.cape
+      ? `<path d="M-27 -122 q-17 56 -19 110 q46 9 92 0 q-2 -54 -19 -110 q-27 -7 -54 0z" fill="${p.cloth2}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+         <circle cx="-21" cy="-120" r="3.4" fill="${p.trim}" stroke="${INK}" stroke-width="1.4"/>
+         <circle cx="21" cy="-120" r="3.4" fill="${p.trim}" stroke="${INK}" stroke-width="1.4"/>`
+      : '';
+    const legs = dress
+      ? `<g class="act-leg act-leg-l"><path d="M-13 -7 q0 -5.5 5 -5.5 q5 0 5 5.5 l0 5 q0 2 -2 2 h-6 q-2 0 -2 -2z" fill="${boot}" stroke="${INK}" stroke-width="2"/></g>
+         <g class="act-leg act-leg-r"><path d="M3 -7 q0 -5.5 5 -5.5 q5 0 5 5.5 l0 5 q0 2 -2 2 h-6 q-2 0 -2 -2z" fill="${boot}" stroke="${INK}" stroke-width="2"/></g>`
+      : `<g class="act-leg act-leg-l"><rect x="-16" y="-42" width="12.5" height="34" rx="6" fill="${p.legs}" stroke="${INK}" stroke-width="2.4"/>
+           <path d="M-18 -12 h17 q3 0 3 3 v8 q-11 3 -22 0 v-8 q0 -3 2 -3z" fill="${boot}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/></g>
+         <g class="act-leg act-leg-r"><rect x="3.5" y="-42" width="12.5" height="34" rx="6" fill="${p.legs}" stroke="${INK}" stroke-width="2.4"/>
+           <path d="M2 -12 h17 q3 0 3 3 v8 q-11 3 -22 0 v-8 q0 -3 2 -3z" fill="${boot}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/></g>`;
+    const torso = dress
+      ? `<path d="M-23 -124 q23 -7 46 0 l-3 34 q-20 5 -40 0z" fill="${p.cloth}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+         <path d="M-20 -90 q20 -5 40 0 l9 84 q-29 10 -58 0z" fill="${p.cloth}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+         <path d="M-20 -90 q20 -5 40 0 l2 8 q-22 -5 -44 0z" fill="${p.cloth2}"/>
+         ${p.apron ? `<path d="M-11 -85 l22 0 l4 43 q-15 4 -30 0z" fill="#f7ecd6" stroke="${INK}" stroke-width="1.5"/>` : ''}
+         <path d="M-9 -8 q2 -40 4 -80 M9 -8 q-2 -40 -4 -80" stroke="${p.cloth2}" stroke-width="1.6" fill="none" opacity=".7"/>`
+      : `<path d="M-25 -123 q25 -7 50 0 l-2 48 q-1 8 2 40 q-25 6 -50 0 q3 -32 2 -40z" fill="${p.cloth}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+         <path d="M-8 -126 l8 12 l8 -12 q-8 -3 -16 0z" fill="${p.skin}" stroke="${INK}" stroke-width="1.6"/>
+         <rect x="-25" y="-74" width="50" height="9" rx="3" fill="${p.belt || p.cloth2}" stroke="${INK}" stroke-width="1.4"/>
+         <rect x="-5.5" y="-73" width="11" height="7" rx="2" fill="${p.trim}" stroke="${INK}" stroke-width="1.2"/>
+         <circle cx="0" cy="-101" r="1.9" fill="${p.trim}" opacity=".9"/><circle cx="0" cy="-89" r="1.9" fill="${p.trim}" opacity=".9"/>
+         ${p.collar ? `<path d="M-21 -123 q21 11 42 0 q0 -11 -21 -11 q-21 0 -21 11z" fill="${p.cloth2}" stroke="${INK}" stroke-width="2"/>` : ''}`;
+    const neck = `<path d="M-6.5 -139 h13 v13 q-6.5 4 -13 0z" fill="${p.skin}" stroke="${INK}" stroke-width="2"/>`;
+    const cup = `<g class="act-cup"><path d="M-4.6 -7 h9.2 l-1.4 8.4 h-6.4z" fill="#c9a24d" stroke="${INK}" stroke-width="1.2"/><path d="M4.6 -4 q4.6 1.2 0 5" fill="none" stroke="${INK}" stroke-width="1.2"/></g>`;
+    const arm = (side, tx) => `<g class="act-arm act-arm-${side}"><g transform="translate(${tx},-119)">
+      <rect x="-6" y="-4" width="12" height="30" rx="6" fill="${p.cloth}" stroke="${INK}" stroke-width="2.2"/>
+      <g transform="translate(0,25)"><g class="act-fore">
+        <rect x="-5.4" y="-2" width="10.8" height="27" rx="5.4" fill="${p.cloth}" stroke="${INK}" stroke-width="2"/>
+        <rect x="-5.4" y="16" width="10.8" height="7" rx="3.4" fill="${p.trim}" stroke="${INK}" stroke-width="1.3"/>
+        <circle class="act-hand" cx="0" cy="28" r="5.8" fill="${p.skin}" stroke="${INK}" stroke-width="2"/>
+        ${side === 'r' ? cup : ''}
+      </g></g>
+    </g></g>`;
+    const book = `<g class="act-book" transform="translate(0,-86)"><path d="M-16 0 q16 -5 16 -5 q0 0 16 5 l0 12 q-16 -5 -16 -5 q0 0 -16 5z" fill="#f7ecd6" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M0 -5 l0 12" stroke="${INK}" stroke-width="1.1"/></g>`;
+    const eye = ex => `<g class="act-eye"><ellipse cx="${ex}" cy="-153" rx="4.4" ry="4.8" fill="#fbf3e6" stroke="${INK}" stroke-width="1.1"/><circle cx="${ex}" cy="-152.6" r="2.2" fill="#3a2018"/><circle cx="${ex - 0.8}" cy="-153.6" r=".8" fill="#fff"/></g>`;
+
+    return `<g class="actor${p.stern ? ' stern' : ''}" data-id="${id}" style="--d:${delay}s;--br:${d(0.4)}s;--ht:${d(1.1)}s;--al:${d(0.6)}s;--ar:${d(1.7)}s">
+      <g transform="translate(${x},212) scale(${s})">
+        <ellipse class="act-shadow" cx="0" cy="1" rx="33" ry="6.5"/>
+        <g class="act-bob">
+          ${cape}
+          ${legs}
+          <g class="act-torso">${torso}</g>
+          ${arm('l', -26)}
+          ${arm('r', 26)}
+          ${book}
+          ${neck}
+          <g class="act-head">
+            ${hairBack}
+            <circle cx="-24.5" cy="-149" r="4.6" fill="${p.skin}" stroke="${INK}" stroke-width="1.8"/>
+            <circle cx="24.5" cy="-149" r="4.6" fill="${p.skin}" stroke="${INK}" stroke-width="1.8"/>
+            <circle cx="0" cy="-151" r="24" fill="${p.skin}" stroke="${INK}" stroke-width="2.6"/>
+            ${hairFront}
+            ${hairSide}
+            <g class="act-brows">
+              <path class="act-brow act-brow-l" d="M-13.5 -161 q4.8 -3 9.6 -1.2" stroke="${p.hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              <path class="act-brow act-brow-r" d="M4 -162.2 q4.8 -1.8 9.6 1.2" stroke="${p.hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            </g>
+            <g class="act-eyes">${eye(-8.6)}${eye(8.6)}</g>
+            <path class="act-lid" d="M-13 -152.5 q4.5 4 9 .5" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <path class="act-lid" d="M4 -152 q4.5 3.5 9 -.5" stroke="${INK}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <path d="M1.4 -151 q2.6 5.4 -2.4 6.4" stroke="${p.skin2}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <ellipse cx="-14" cy="-144" rx="4.4" ry="2.5" fill="#e2856c" opacity=".2"/>
+            <ellipse cx="14" cy="-144" rx="4.4" ry="2.5" fill="#e2856c" opacity=".2"/>
+            ${beard}
+            <g class="act-mouths">
+              <path class="act-lip" d="M-6.5 -135 q6.5 4.6 13 0" stroke="${INK}" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+              <path class="act-lipstern" d="M-6.5 -134 q6.5 -1 13 0" stroke="${INK}" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+              <path class="act-lipsmile" d="M-7 -136 q7 9 14 0 q-7 4.6 -14 0z" fill="#7a3a2c" stroke="${INK}" stroke-width="1.3"/>
+              <path class="act-lipfrown" d="M-6.5 -131.6 q6.5 -3.8 13 0" stroke="${INK}" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+              <path class="act-lipo" d="M-3.4 -135.5 q3.4 -6.4 6.8 0 q-3.4 6.4 -6.8 0z" fill="#7a3a2c" stroke="${INK}" stroke-width="1.2"/>
+              <ellipse class="act-mouth" cx="0" cy="-134.5" rx="4.6" ry="2.6" fill="#6a2e24" stroke="${INK}" stroke-width="1.2"/>
+            </g>
+            ${tears}
+            ${crown}
+            ${gift}
+            ${zzz}
+          </g>
         </g>
       </g>
     </g>`;
@@ -149,10 +228,10 @@ const Series = (() => {
   };
   const shotsOf = c => SHOTS[c] || [{ at: 0, bg: c % 12, cast: [], place: '' }];
   function shotAt(c, i) { let cur = shotsOf(c)[0]; for (const s of shotsOf(c)) if (i >= s.at) cur = s; return cur; }
-  const castHTML = list => `<svg class="epcast" viewBox="0 0 400 225" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${(list || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.5).toFixed(1))).join('')}</svg>`;
+  const castHTML = list => `<svg class="epcast" viewBox="0 0 400 225" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g class="eplinks-back"></g>${(list || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.7).toFixed(1))).join('')}<g class="eplinks"></g></svg>`;
 
   /* ───────────── the player ───────────── */
-  const P = { c: 0, i: 0, list: [], playing: false, timer: null, speakOn: ST.seriesVoice !== false, shot: null, layer: 0, speakers: [], lastWho: null, lastM: null, lastF: null };
+  const P = { c: 0, i: 0, list: [], playing: false, timer: null, speakOn: ST.seriesVoice !== false, shot: null, layer: 0, speakers: [], lastWho: null, lastM: null, lastF: null, focus: null, acts: null };
 
   function stop() {
     if (P.timer) { clearTimeout(P.timer); P.timer = null; }
@@ -291,6 +370,270 @@ const Series = (() => {
     });
   }
 
+  /* ───────────── what the sentence has them doing ─────────────
+     The sentence is the script. Spanish puts the actor right before the verb («El rey tomó
+     la mano»), and «su esposo», «el duque» or «los gemelos» name the partner, so the same
+     reading that finds the speaker finds who acts, and with whom. Only people drawn in the
+     shot move: a crowd, a servant, or somebody offstage animates nobody. */
+  const ALIAS = {
+    isabella: ['isabella', 'reina', 'madre', 'mama', 'esposa'],
+    alejandro: ['alejandro', 'rey', 'padre', 'papa', 'esposo'],
+    emilia: ['emilia', 'nina', 'hermana', 'gemela'],
+    lucas: ['lucas', 'nino', 'hermano', 'gemelo'],
+    ricardo: ['ricardo', 'duque', 'primo']
+  };
+  const GROUPS = [
+    [/\b(los reyes|los dos reyes|los padres|sus padres)\b/, ['alejandro', 'isabella']],
+    [/\b(los gemelos|los hermanos|los ninos|los hijos)\b/, ['emilia', 'lucas']]
+  ];
+  function mentionsIn(t, ids) {
+    const out = [];
+    GROUPS.forEach(([re, group]) => {
+      const g = re.exec(t);
+      if (g) out.push({ ids: group.filter(i => ids.includes(i)), at: g.index, end: g.index + g[0].length });
+    });
+    ids.forEach(id => (ALIAS[id] || [id]).forEach(w => {
+      const re = new RegExp('(^|[^a-z])' + w + '(?![a-z])', 'g');
+      let m;
+      while ((m = re.exec(t))) out.push({ ids: [id], at: m.index + m[1].length, end: m.index + m[1].length + w.length });
+    }));
+    return out.filter(x => x.ids.length).sort((a, b) => a.at - b.at || a.end - b.end);
+  }
+  /* what is worth animating, most specific first; the last field is a guard that cancels
+     the verb when the sentence says it did not happen («no pudo dormir», «nadie me abrazó») */
+  const DO = [
+    ['hold', /\btomo la mano\b|\btomaron la mano\b|\bse dieron la mano\b/, 'pair'],
+    ['hug', /\babraz/, 'pair', /\bnadie\b/],
+    ['crown', /\bpuso una corona\b/, 'gift'],
+    ['carry', /\ben los brazos\b/, 'owner'],
+    ['lean', /\bapoyo la cabeza\b/, 'lean'],
+    ['hands', /\bse tapo la boca\b|\bpara no reir\b/, 'self'],
+    ['cry', /\blloro\b|\blloraba\b|\blloraron\b|\bllorando\b|\bllorar\b/, 'self'],
+    ['laugh', /\bse rio\b|\bse reia\b|\bse rieron\b|\brieron\b|\briendo\b|\brisas?\b|\bcarcajada\b|\bempezo a reir\b/, 'self'],
+    ['wow', /\babrio mucho los ojos\b|\bde sorpresa\b|\bsorpresa\b/, 'self'],
+    ['sleep', /\bdurmio\b|\bdurmieron\b|\bdurmiendo\b|\bdormir\b|\bdormia\b/, 'self', /\b(no pudo|no pudieron|ninguno|antes de dormir)\b/],
+    ['eat', /\bcomio\b|\bcomieron\b|\bcomiendo\b|\bcomer\b|\bcomia\b/, 'self', /\bdejaron de comer\b/],
+    ['read', /\bleyo\b|\bleer\b|\bleyendo\b|\bleia\b/, 'self'],
+    ['write', /\bescrib/, 'self'],
+    ['sit', /\bse sento\b|\bse sentaron\b|\bsentada\b|\bsentado\b|\bsentados\b|\bse sienta\b|\bcenaron\b/, 'self'],
+    ['crouch', /\bse agacho\b/, 'self'],
+    ['shiver', /\btemblando\b|\btemblor\b/, 'self'],
+    ['jump', /\bsalto\b|\bsaltaron\b|\bsaltar\b/, 'self'],
+    ['run', /\bcorrio\b|\bcorrieron\b|\bcorriendo\b|\bcorria\b|\bcorrer\b/, 'self'],
+    ['wave', /\bsalud(aba|aban|o|aron|ar|ando)\b/, 'self'],
+    ['clap', /\baplaud/, 'self'],
+    ['toast', /\blevanto su copa\b/, 'self'],
+    ['away', /\bmiro hacia otro lado\b|\bmiro a otro lado\b/, 'self'],
+    ['head-down', /\bbajo la cabeza\b/, 'self'],
+    ['step', /\bdio un paso\b/, 'self'],
+    ['smile', /\bsonrio\b|\bsonreia\b|\bsonrie\b|\bsonriendo\b|\bsonrisa\b/, 'smile', /\bno sonr/],
+    ['sad', /\btriste|\blagrima|\bno sonr/, 'sad'],
+    ['look', /\bse miraron\b|\bse miran\b|\bmiro\b|\bmiraba\b|\bmirando\b|\bmirar\b|\bmira\b|\bvio\b/, 'look']
+  ];
+
+  function actsFor(text) {
+    const cast = (P.shot && P.shot.cast) || [];
+    const ids = cast.map(c => c[0]);
+    const res = { kind: {}, lean: {}, face: {}, links: [] };
+    if (!ids.length) return res;
+    /* actions live in the narration, not inside the quotation marks: «estás triste?» is
+       what somebody says, not something the cast does */
+    const t = plain((text || '').replace(/«[^»]*»/g, ' ').replace(/"[^"]*"/g, ' '));
+    const ms = mentionsIn(t, ids);
+    const everywhere = mentionsIn(t, Object.keys(PAL));   // who the whole sentence names
+    const xOf = id => { const c = cast.find(x => x[0] === id); return c ? c[1] : 0; };
+    const faceTo = (a, b) => { if (a && b && a !== b) res.face[a] = xOf(b) > xOf(a) ? 'r' : 'l'; };
+    const nearest = id => {
+      let best = null, bd = 1e9;
+      cast.forEach(([i, x]) => { if (i === id) return; const d = Math.abs(x - xOf(id)); if (d < bd) { bd = d; best = i; } });
+      return best;
+    };
+    const put = (id, k) => { if (id && ids.includes(id) && !res.kind[id]) res.kind[id] = k; };
+    let last = null;
+    /* who does the verb: the closest name before it, but only inside its own clause — a
+       name in the clause before («Lucas saltó … y abrazó al rey») is the actor, while a
+       name after a comma usually belongs to something else. */
+    const subjectIn = (list, at) => {
+      const from = Math.max(0, at - 70), chunk = t.slice(from, at + 26);
+      let start = from;
+      const sep = /(\s+y\s+|\s+pero\s+|,\s*|;\s*|\.\s*)/g;
+      let m;
+      while ((m = sep.exec(chunk))) {
+        const end = from + m.index + m[0].length;
+        if (end <= at) start = end; else break;
+      }
+      let before = null, after = null;
+      list.forEach(x => {
+        if (x.at >= start && x.end <= at + 2 && (!before || x.at > before.at)) before = x;
+        if (x.at >= at && x.at - at < 18 && (!after || x.at < after.at)) after = x;
+      });
+      if (before) return before.ids;
+      if (after) return after.ids;
+      return null;
+    };
+    const subjectAt = at => subjectIn(ms, at);
+    /* a sentence about somebody the shot does not draw animates nobody, rather than the
+       nearest figure standing there */
+    const elsewhere = () => Object.keys(PAL).some(id => !ids.includes(id) &&
+      (ALIAS[id] || [id]).some(w => wordAt(t, w, 0) >= 0));
+    const plural = m => /(aron|ieron|eron|aban|ian)\s*$/.test(m);
+    DO.forEach(([kind, re, mode, ban]) => {
+      if (ban && ban.test(t)) return;
+      const m = re.exec(t);
+      if (!m) return;
+      if (OFFSTAGE.some(n => wordAt(t, n, 0) >= 0)) return;
+      /* the verb's actor, read from the whole sentence: «Alejandro leyó cuentos a los
+         niños» is Alejandro's line even when only the children are drawn — then nobody
+         here does anything, because the one doing it is not in this shot */
+      const any = subjectIn(everywhere, m.index);
+      if (any && !any.some(x => ids.includes(x))) return;
+      const subj = any && any.some(x => ids.includes(x)) ? any.filter(x => ids.includes(x)) : subjectAt(m.index);
+      if (subj) last = subj[0];
+      const s = (subj || [last]).filter(x => x && ids.includes(x))[0] || null;
+      if (mode === 'look') {
+        if (/\bmiro hacia otro lado\b|\bmiro a otro lado\b/.test(t)) return;   // the away rule owns this one
+        if (/\bse miraron\b|\bse miran\b/.test(t)) cast.forEach(([id]) => faceTo(id, nearest(id)));
+        else {
+          const target = ms.find(x => x.at >= m.index && x.at - m.index < 44) || ms.find(x => x.ids[0] !== s);
+          if (s && target) faceTo(s, target.ids[0]);
+        }
+        return;
+      }
+      if (mode === 'pair') {
+        /* the actor may be named in the clause before the verb («Isabella corrió … y la
+           abrazó»), so fall back to the first person the sentence names */
+        const actor = s || (ms[0] && ms[0].ids.filter(x => ids.includes(x))[0]) || last;
+        let partner = null;
+        ms.forEach(x => { if (!partner && x.at >= m.index && x.ids.length === 1 && x.ids[0] !== actor) partner = x.ids[0]; });
+        if (!partner) ms.forEach(x => { if (!partner && x.ids.length === 1 && x.ids[0] !== actor) partner = x.ids[0]; });
+        if (!partner && P.focus && P.focus !== actor) partner = P.focus;
+        if (!partner) partner = nearest(actor);
+        if (!actor || !partner || actor === partner || !ids.includes(partner)) return;
+        res.kind[actor] = kind; res.kind[partner] = kind;
+        res.links.push({ kind, a: actor, b: partner });
+        faceTo(actor, partner); faceTo(partner, actor);
+        res.lean[actor] = xOf(partner) > xOf(actor) ? 'r' : 'l';
+        res.lean[partner] = xOf(actor) > xOf(partner) ? 'r' : 'l';
+        return;
+      }
+      if (mode === 'gift') {
+        const targets = [];
+        ms.forEach(x => { if (x.at > m.index) x.ids.forEach(i => { if (i !== s && !targets.includes(i)) targets.push(i); }); });
+        (targets.length ? targets : ids.filter(i => i !== s)).forEach(i => put(i, kind));
+        return;
+      }
+      if (mode === 'owner') {
+        const own = ms.find(x => x.at > m.index);
+        if (own) put(own.ids[0], kind);
+        return;
+      }
+      if (mode === 'lean') {
+        const target = ms.find(x => x.at >= m.index && x.ids[0] !== s);
+        if (s && target) {
+          put(s, kind);
+          res.face[s] = xOf(target.ids[0]) > xOf(s) ? 'r' : 'l';
+          res.lean[s] = res.face[s];
+        }
+        return;
+      }
+      if (mode === 'smile' || mode === 'sad') {
+        let who = subj ? subj.filter(x => ids.includes(x)) : [];
+        if (!who.length) {                       // «la reina ... siempre sonreía»: the name is earlier in the sentence
+          let near = null;
+          ms.forEach(x => { if (x.end <= m.index && m.index - x.at < 46 && (!near || x.at > near.at)) near = x; });
+          if (near) who = near.ids.filter(x => ids.includes(x));
+        }
+        /* «…», dijo con una sonrisa: the smile belongs to whoever spoke, and if that
+           person is not drawn it is nobody here — not the whole room */
+        if (!who.length && P.focus && ids.includes(P.focus)) who = [P.focus];   // «no sonreía casi nunca»: the one the story is with
+        if (!who.length && /[«»"]/.test(text || '') && !(P.speakers && P.speakers.length)) return;
+        if (!who.length && elsewhere()) return;
+        (who.length ? who : (P.speakers && P.speakers.length ? P.speakers : ids)).forEach(id => put(id, kind));
+        return;
+      }
+      let who = subj ? subj.filter(x => ids.includes(x)) : [];
+      if (!who.length && kind === 'clap') return;
+      /* a plural verb takes everyone it names: «Isabella y Alejandro se sentaron» */
+      if (plural(m[0])) {
+        const set = [];
+        ms.forEach(x => x.ids.forEach(i => { if (!set.includes(i)) set.push(i); }));
+        if (set.length) who = set;
+      }
+      if (kind === 'away' && who.length) who.forEach(id => {
+        const o = nearest(id);
+        if (o) res.face[id] = xOf(o) > xOf(id) ? 'l' : 'r';   // face the other way
+      });        // a crowd applauds; nobody drawn does
+      if (!who.length && ms.length) who = ms[0].ids.filter(x => ids.includes(x));
+      /* «los dos» is a pair already in the story: the two parents, or the twins, never
+         whoever happens to stand beside them */
+      if (!who.length && /\blos dos\b/.test(t)) {
+        const twins = P.focus === 'emilia' || P.focus === 'lucas';
+        who = (twins ? ['emilia', 'lucas'] : ['alejandro', 'isabella']).filter(x => ids.includes(x));
+      }
+      if (!who.length && plural(m[0])) who = ids.slice();
+      if (!who.length && elsewhere()) return;
+      who.forEach(id => put(id, kind));
+    });
+    return res;
+  }
+
+  /* the arms that are not on the figure: two sleeves reaching to a shared clasp, or two
+     arms over the other's shoulder. Drawn above the bodies so the hands read clearly. */
+  function pairArt(link) {
+    const cast = (P.shot && P.shot.cast) || [];
+    const A = cast.find(c => c[0] === link.a), B = cast.find(c => c[0] === link.b);
+    if (!A || !B) return { back: '', front: '' };
+    const [ia, xa, sa] = A, [ib, xb, sb] = B;
+    const L = xa <= xb ? { id: ia, x: xa, s: sa } : { id: ib, x: xb, s: sb };
+    const R = xa <= xb ? { id: ib, x: xb, s: sb } : { id: ia, x: xa, s: sa };
+    const pl = PAL[L.id], pr = PAL[R.id];
+    const sc = (L.s + R.s) / 2, w = 9.6 * Math.min(L.s, R.s);
+    const f = n => n.toFixed(1);
+    const shL = { x: L.x + 25 * L.s, y: 212 - 118 * L.s };
+    const shR = { x: R.x - 25 * R.s, y: 212 - 118 * R.s };
+    const sleeve = (a, c, b, col) => `<path d="M${f(a.x)} ${f(a.y)} Q${f(c.x)} ${f(c.y)} ${f(b.x)} ${f(b.y)}" fill="none" stroke="${INK}" stroke-width="${f(w + 2.2)}" stroke-linecap="round" opacity=".85"/>` +
+      `<path d="M${f(a.x)} ${f(a.y)} Q${f(c.x)} ${f(c.y)} ${f(b.x)} ${f(b.y)}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round"/>`;
+    const hand = (p, pt, r) => `<circle cx="${f(pt.x)}" cy="${f(pt.y)}" r="${f(r)}" fill="${p.skin}" stroke="${INK}" stroke-width="1.7"/>`;
+    /* an embrace is two people leaning in with their arms raised towards each other: the
+       arms are part of each figure (the .x-hug pose), not a bridge between them */
+    if (link.kind === 'hug') return { back: '', front: '' };
+    const hy = 212 - 88 * sc, hx = (shL.x + shR.x) / 2;
+    const B1 = { x: hx - 3, y: hy }, B2 = { x: hx + 3, y: hy };
+    const C1 = { x: (shL.x + B1.x) / 2, y: hy + 18 };
+    const C2 = { x: (shR.x + B2.x) / 2, y: hy + 18 };
+    const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    const cuff = (a, b, p) => { const q = mix(a, b, .74); return `<circle cx="${f(q.x)}" cy="${f(q.y)}" r="${f(4.6 * sc)}" fill="${p.trim}" stroke="${INK}" stroke-width="1.3"/>`; };
+    return { back: '',
+      front: sleeve(shL, C1, B1, pl.cloth) + sleeve(shR, C2, B2, pr.cloth) +
+        cuff(shL, B1, pl) + cuff(shR, B2, pr) +
+        hand(pl, B1, 5.8 * sc) + hand(pr, B2, 5.8 * sc) };
+  }
+
+  /* put the pose on the figures drawn in the shot */
+  function applyActs() {
+    const acts = actsFor(P.list[P.i] && P.list[P.i].es);
+    P.acts = acts;
+    const cast = (P.shot && P.shot.cast) || [];
+    $$('.epcast .actor').forEach(el => {
+      const id = el.getAttribute('data-id');
+      const cls = ['actor'];
+      if (PAL[id] && PAL[id].stern) cls.push('stern');
+      if (acts.kind[id]) cls.push('x-' + acts.kind[id]);
+      if (acts.face[id]) cls.push('f-' + acts.face[id]);
+      if (acts.lean[id]) cls.push('t-' + acts.lean[id]);
+      acts.links.forEach(l => {
+        if (l.kind === 'hug' || (l.a !== id && l.b !== id)) return;   // a hug keeps both arms
+        const me = cast.find(c => c[0] === id), other = cast.find(c => c[0] === (l.a === id ? l.b : l.a));
+        if (me && other) cls.push(other[1] > me[1] ? 'h-r' : 'h-l');
+      });
+      el.setAttribute('class', cls.join(' '));
+    });
+    const art = acts.links.map(pairArt);
+    const front = $('.eplinks'), back = $('.eplinks-back');
+    if (back) back.innerHTML = art.map(x => x.back).join('');
+    if (front) front.innerHTML = art.map(x => x.front).join('');
+  }
+
   /* ── the picture: a cut swaps the backdrop behind a fade and puts the right people in it ── */
   function setBgNow(n) {
     const layers = $$('.epbg'); if (!layers.length) return;
@@ -317,7 +660,7 @@ const Series = (() => {
     P.shot = shot;
     if (first) setBgNow(shot.bg); else fadeBg(shot.bg);
     const cast = $('.epcast');
-    if (cast) { cast.innerHTML = (shot.cast || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.5).toFixed(1))).join(''); }
+    if (cast) { cast.innerHTML = '<g class="eplinks-back"></g>' + (shot.cast || []).map(([id, x, s], i) => actor(id, x, s, (i * 0.7).toFixed(1))).join('') + '<g class="eplinks"></g>'; }
     if (!first) chyron(shot.place);
     $$('.epcast .actor').forEach(a => a.classList.remove('talking'));
   }
@@ -354,10 +697,12 @@ const Series = (() => {
     const here = named(outside, Object.keys(WHO));
     if (SEX[here] === 'm') P.lastM = here; else if (here) P.lastF = here;
     P.lastWho = OFFSTAGE.some(n => wordAt(line, n, 0) >= 0) || NEWCOMER.test(outside) ? null : (here || P.lastWho);
+    applyActs();
     big.textContent = S.lang === 'en' ? s.en : s.es;
     second.textContent = S.lang === 'en' ? s.es : s.en;
     $('#epProg').style.width = Math.round((P.i + 1) / P.list.length * 100) + '%';
     $('.eppos').textContent = `Sentence ${P.i + 1} of ${P.list.length} · Episode ${P.c + 1} of ${book().chapters.length}`;
+    P.focus = here || P.focus;                  // who the story is following, for «la abrazó»
     $('#epPlayBtn').textContent = P.playing ? 'Pause' : 'Play';
     $('[data-act="epPrev"]').disabled = P.i === 0;
     mouth(false);
@@ -406,7 +751,7 @@ const Series = (() => {
   function episode(bid, c) {
     stop();
     P.c = Math.max(0, +c || 0); P.i = 0; P.shot = null; P.layer = 0;
-    P.speakers = []; P.lastWho = null; P.lastM = null; P.lastF = null;
+    P.speakers = []; P.lastWho = null; P.lastM = null; P.lastF = null; P.focus = null; P.acts = null;
     P.list = sentsOf(P.c);
     if (!P.list.length) return go('/series');
     const ch = chOf(P.c), first = shotAt(P.c, 0);
