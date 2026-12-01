@@ -103,6 +103,7 @@ const Series = (() => {
         ${side === 'r' ? cup : ''}
       </g></g>
     </g></g>`;
+    const knees = `<g class="act-knees"><ellipse cx="-10" cy="-5" rx="10.5" ry="7" fill="${p.cloth2}" stroke="${INK}" stroke-width="1.8"/><ellipse cx="10" cy="-5" rx="10.5" ry="7" fill="${p.cloth2}" stroke="${INK}" stroke-width="1.8"/></g>`;
     const book = `<g class="act-book" transform="translate(0,-86)"><path d="M-16 0 q16 -5 16 -5 q0 0 16 5 l0 12 q-16 -5 -16 -5 q0 0 -16 5z" fill="#f7ecd6" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M0 -5 l0 12" stroke="${INK}" stroke-width="1.1"/></g>`;
     const eye = ex => `<g class="act-eye"><ellipse cx="${ex}" cy="-153" rx="4.4" ry="4.8" fill="#fbf3e6" stroke="${INK}" stroke-width="1.1"/><circle cx="${ex}" cy="-152.6" r="2.2" fill="#3a2018"/><circle cx="${ex - 0.8}" cy="-153.6" r=".8" fill="#fff"/></g>`;
 
@@ -112,6 +113,7 @@ const Series = (() => {
         <g class="act-bob">
           ${cape}
           ${legs}
+          ${knees}
           <g class="act-torso">${torso}</g>
           ${arm('l', -26)}
           ${arm('r', 26)}
@@ -472,7 +474,7 @@ const Series = (() => {
       const clauseEnd = rest < 0 ? t.length : at + 1 + rest;
       /* a name right after the verb is only the subject if no preposition introduces it:
          «se sentaron con los gemelos» is the parents sitting, not the twins */
-      const objectish = x => /(^|[^a-z])(con|a|de|para|por|en|al|del|sin|hacia|sobre)\s+$/.test(t.slice(Math.max(0, x.at - 9), x.at));
+      const objectish = x => /(^|[^a-z])(con|a|de|para|por|en|al|del|sin|hacia|sobre)\s+(la|el|los|las|un|una|su|sus|mi|mis)?\s*$/.test(t.slice(Math.max(0, x.at - 16), x.at));
       list.forEach(x => {
         if (x.at >= start && x.end <= at + 2 && (!before || x.at > before.at)) before = x;
         if (x.at >= at && x.at - at < 18 && x.at < clauseEnd && !objectish(x) && (!after || x.at < after.at)) after = x;
@@ -571,6 +573,7 @@ const Series = (() => {
       }
       let who = subj ? subj.filter(x => ids.includes(x)) : [];
       if (!who.length && kind === 'clap') return;      // a crowd applauds; nobody drawn does
+      if (!who.length && /\b(las personas|la gente|los guardias|los soldados|los vecinos|la multitud)\b/.test(t)) return;
       /* «los dos» is a pair already in the story: the two parents, or the twins, never
          whoever happens to stand beside them */
       if (!who.length && /\blos dos\b/.test(t)) {

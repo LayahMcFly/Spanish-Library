@@ -411,7 +411,7 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 .act-arm-r{animation:armR 9.4s ease-in-out infinite alternate;animation-delay:var(--ar,0s)}
 .act-fore{transform-box:fill-box;transform-origin:top center}
 .act-leg{transform-box:fill-box;transform-origin:top center}
-.act-lipstern,.act-lipsmile,.act-lipfrown,.act-lipo,.act-mouth,.act-lid,.act-tears,.act-zzz,.act-book,.act-cup,.act-gift{display:none}
+.act-lipstern,.act-lipsmile,.act-lipfrown,.act-lipo,.act-mouth,.act-lid,.act-tears,.act-zzz,.act-book,.act-cup,.act-gift,.act-knees{display:none}
 .actor.stern .act-lip{display:none}.actor.stern .act-lipstern{display:block}
 .actor.x-smile .act-lip{display:none}.actor.x-smile .act-lipsmile{display:block}
 .actor.x-sad .act-lip,.actor.x-cry .act-lip{display:none}
@@ -462,7 +462,7 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 .actor.x-sip .act-cup{display:block}
 .actor.x-sip .act-arm-r{animation:none;transform:rotate(50deg)}
 .actor.x-sip .act-arm-r .act-fore{animation:sip 3.4s ease-in-out infinite}
-@keyframes sip{0%,22%{transform:rotate(0)}48%,66%{transform:rotate(104deg)}100%{transform:rotate(0)}}
+@keyframes sip{0%,8%{transform:rotate(0)}26%,72%{transform:rotate(104deg)}100%{transform:rotate(0)}}
 .actor.x-reach .act-arm-r{animation:none;transform:rotate(52deg)}
 .actor.x-reach .act-arm-r .act-fore{transform:rotate(30deg)}
 .actor.x-eat .act-arm-r{animation:none;transform:rotate(50deg)}
@@ -495,7 +495,8 @@ body.nosenthl .sent.sel,body.nosenthl .sent.ctx{background:transparent;box-shado
 .actor.x-sit .act-bob{animation:none;transform:translateY(8px) scaleY(.94)}
 .actor.x-sit .act-leg{transform:rotate(80deg)}
 .actor.x-sit.dressy .act-leg{opacity:0}
-.actor.x-sit.dressy .act-bob{transform:scale(1.1,.72)}
+.actor.x-sit.dressy .act-bob{transform:scale(1.06,.74)}
+.actor.x-sit.dressy .act-knees{display:block}
 .actor.x-crouch .act-bob{animation:none;transform:translateY(10px) scaleY(.86)}
 .actor.x-crouch .act-leg{transform:rotate(34deg)}
 .actor.x-crouch.dressy .act-leg{opacity:0}
